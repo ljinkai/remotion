@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-export const RECORDER_VERSION = "website-v1-playwright1.65.2-chromium1255";
+export const RECORDER_VERSION = "website-v2-overlays-playwright1.65.2";
 export const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
   mobile: { width: 390, height: 844 },

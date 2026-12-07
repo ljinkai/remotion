@@ -882,7 +882,6 @@ function App() {
           )}
         </div>
 
-        <WebsiteRecordingPanel key={`${weeklyLocale}:${parsedProps.issueNumber}`} cases={parsedProps.cases} issueId={`${weeklyLocale}:${parsedProps.issueNumber}`} onChange={updateRecordingRows} />
 
         <div className="editorTabs" role="tablist">
           <button
@@ -1073,6 +1072,7 @@ function App() {
 
       <section className="workspace">
         <div className="toolbar">
+        <WebsiteRecordingPanel key={`${weeklyLocale}:${parsedProps.issueNumber}`} cases={parsedProps.cases} issueId={`${weeklyLocale}:${parsedProps.issueNumber}`} onChange={updateRecordingRows} />
           <div className="toolbarGroup">
             <span>画幅</span>
             <div className="seg">

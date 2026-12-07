@@ -1,3 +1,7 @@
+import {
+  dismissRecordingOverlays,
+  assertRecordingUnobstructed,
+} from "./website-recording-overlays.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
@@ -66,10 +70,20 @@ export function runCommand(
   });
 }
 
+// Local mode may use the installed Chrome with a fresh temporary profile.
+export const recordingBrowserOptions = () =>
+  process.env.WEBSITE_RECORDING_BROWSER_CHANNEL === "chrome"
+    ? { channel: "chrome" }
+    : {};
+
 export async function captureDependencies() {
   try {
     const { chromium } = await import("playwright");
-    await stat(chromium.executablePath());
+    if (recordingBrowserOptions().channel === "chrome") {
+      await stat(
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      );
+    } else await stat(chromium.executablePath());
     const encoders = (
       await runCommand("ffmpeg", ["-hide_banner", "-encoders"], {
         timeoutMs: 3000,
@@ -81,7 +95,8 @@ export async function captureDependencies() {
   } catch {
     return {
       enabled: false,
-      reason: "缺少 Chromium、FFmpeg H.264 或 ffprobe 依赖",
+      reason:
+        "录制依赖未就绪：请运行 npm install、npx playwright install chromium，并安装 FFmpeg（需含 ffprobe 和 libx264）",
     };
   }
 }
@@ -119,7 +134,9 @@ export async function captureWebsite(
     await onPhase("preparing");
     browser = await chromium.launch({
       headless: true,
-      executablePath: chromium.executablePath(),
+      ...(recordingBrowserOptions().channel
+        ? recordingBrowserOptions()
+        : { executablePath: chromium.executablePath() }),
       timeout: 10000,
       env: Object.fromEntries(
         ["PATH", "HOME", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH", "LANG"]
@@ -187,6 +204,7 @@ export async function captureWebsite(
         new Promise((resolve) => setTimeout(resolve, 2000)),
       ]);
     });
+    await dismissRecordingOverlays(page, { signal, deadline });
     // A DOM-ready event alone can still leave a client-side loading shell.
     // Wait for visible busy indicators to disappear, then a bounded stable text layout.
     await page.waitForFunction(
@@ -254,6 +272,7 @@ export async function captureWebsite(
     check();
     // An explicit visual boundary ties the ready marker to decoded video frames;
     // unlike process uptime it remains accurate when navigation has variable latency.
+    await dismissRecordingOverlays(page, { signal, deadline });
     const markerId = `recording-marker-${randomUUID()}`;
     await page.evaluate((id) => {
       const marker = document.createElement("div");
@@ -289,6 +308,7 @@ export async function captureWebsite(
         }),
       );
       await page.waitForTimeout(stepDuration);
+      await assertRecordingUnobstructed(page);
     }
     await page.waitForTimeout(
       Math.max(0, durationSeconds * 1000 + 350 - (Date.now() - started)),

@@ -50,6 +50,9 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
   const [viewportPreset, setViewport] = useState("desktop");
   const [durationSeconds, setDuration] = useState(16);
   const [error, setError] = useState("");
+  const dialog = useRef(null);
+  const [activeCase, setActiveCase] = useState("");
+  const [reviewed, setReviewed] = useState(new Set());
   const [submitting, setSubmitting] = useState(false);
   const current = useRef({ rows, projectId });
   current.current = { rows, projectId };
@@ -210,212 +213,350 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
       previous.map((row) => (row.caseId === id ? update(row) : row)),
     );
   return (
-    <section
-      style={{
-        margin: "16px 0",
-        padding: 16,
-        border: "1px solid #36424f",
-        borderRadius: 12,
-      }}
-    >
-      <h3 style={{ marginTop: 0 }}>网站素材</h3>
-      <p style={{ fontSize: 12, opacity: 0.75 }}>
-        确认产品官网后录制滚动视频。先预览，再选择使用；不影响逐字稿和语音。
-      </p>
-      {!capabilities?.enabled && (
-        <p role="status">
-          {capabilities?.reason || "正在检查录制服务…"}；原截图仍可使用。
-        </p>
-      )}
-      <div
-        style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}
+    <>
+      <button
+        type="button"
+        className="secondary recordingEntry"
+        onClick={() => dialog.current.showModal()}
       >
-        <select
-          disabled={submitting || rows.some((row) => active.has(row.status))}
-          aria-label="录制视口"
-          value={viewportPreset}
-          onChange={(event) => setViewport(event.target.value)}
-        >
-          <option value="desktop">桌面网页</option>
-          <option value="mobile">移动网页</option>
-        </select>
-        <select
-          disabled={submitting || rows.some((row) => active.has(row.status))}
-          aria-label="录制时长"
-          value={durationSeconds}
-          onChange={(event) => setDuration(Number(event.target.value))}
-        >
-          {[12, 16, 20].map((value) => (
-            <option key={value} value={value}>
-              {value} 秒
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={
-            !capabilities?.enabled ||
-            submitting ||
-            !rows.some((row) => row.productUrl && !active.has(row.status))
-          }
-          onClick={() => record(rows.map((row) => row.caseId))}
-        >
-          批量录制已确认网址
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {rows.map((row, index) => (
-        <div
-          key={row.caseId}
-          style={{ borderTop: "1px solid #36424f", padding: "12px 0" }}
-        >
-          <strong>
-            {cases[index]?.index} · {cases[index]?.title}
-          </strong>
-          <input
-            aria-label={`${cases[index]?.title}产品网址`}
-            type="url"
-            key={`${row.caseId}:${row.productUrl}`}
-            defaultValue={row.productUrl}
-            placeholder="确认官网网址，例如 https://example.com"
-            style={{ width: "100%", margin: "8px 0" }}
-            onBlur={(event) => {
-              if (event.target.value !== row.productUrl) {
-                const changed = updateRecordingUrl(row, event.target.value);
-                if (event.target.value.trim() && !changed.productUrl) {
-                  setError("请输入有效的 HTTP 或 HTTPS 官网网址");
-                  event.target.value = row.productUrl;
-                } else setRow(row.caseId, () => changed);
-              }
-            }}
-          />
-          {!row.productUrl &&
-            cases[index]?.productUrlCandidates?.length > 0 && (
-              <div>
-                候选网址（点击确认）：
-                {cases[index].productUrlCandidates.map((url) => (
-                  <button
-                    type="button"
-                    key={url}
-                    onClick={() =>
-                      setRow(row.caseId, (value) =>
-                        updateRecordingUrl(value, url),
-                      )
-                    }
-                  >
-                    {url}
-                  </button>
-                ))}
-              </div>
-            )}
-          <div
-            style={{
-              display: "flex",
-              gap: 8,
-              flexWrap: "wrap",
-              alignItems: "center",
-            }}
-          >
+        网站素材 · 已选 {selected.length}/{rows.length}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="recording-dialog-title"
+        className="recordingDialog"
+        onClick={(event) => {
+          if (event.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <section className="recordingPanel">
+          <header className="recordingHeader">
+            <div>
+              <h3 id="recording-dialog-title">网站素材</h3>
+              <p>默认使用原截图，录屏预览后可选用于视频。</p>
+            </div>
             <button
               type="button"
-              disabled={
-                !capabilities?.enabled ||
-                submitting ||
-                !row.productUrl ||
-                active.has(row.status)
-              }
-              onClick={() => record([row.caseId], Boolean(row.recording))}
+              className="secondary"
+              aria-label="关闭网站素材"
+              onClick={() => dialog.current.close()}
             >
-              {row.recording ? "重新录制" : "录制网站"}
+              关闭
             </button>
-            {active.has(row.status) && (
-              <button
-                type="button"
-                onClick={() =>
-                  request(`jobs/${row.jobId}/cancel`, {
-                    method: "POST",
-                    body: "{}",
-                  })
-                    .then((job) =>
-                      setRows((value) => applyRecordingJob(value, job)),
-                    )
-                    .catch((err) => setError(err.message))
-                }
-              >
-                {rows.filter((other) => other.jobId === row.jobId).length > 1
-                  ? "取消整批"
-                  : "取消"}
-              </button>
-            )}
-            <span>{labels[row.status] || ""}</span>
-            {row.error && (
-              <span role="alert">
-                {typeof row.error === "string" ? row.error : row.error.message}
-              </span>
-            )}
-            <label>
-              <input
-                type="radio"
-                checked={row.visualMode !== "recording"}
-                onChange={() =>
-                  setRow(row.caseId, (value) => ({
-                    ...value,
-                    visualMode: "screenshot",
-                  }))
-                }
-              />
-              原截图
-            </label>
-            <label>
-              <input
-                type="radio"
-                disabled={!row.recording}
-                checked={row.visualMode === "recording"}
-                onChange={() =>
-                  setRow(row.caseId, (value) => ({
-                    ...value,
-                    visualMode: "recording",
-                    selectedRecording: value.recording,
-                  }))
-                }
-              />
-              使用录屏
-            </label>
-          </div>
-          {row.recording &&
-            row.selectedRecording?.assetId !== row.recording.assetId && (
-              <button
-                type="button"
-                onClick={() =>
-                  setRow(row.caseId, (value) => ({
-                    ...value,
-                    visualMode: "recording",
-                    selectedRecording: value.recording,
-                  }))
-                }
-              >
-                使用此录屏
-              </button>
-            )}
-          {row.visualMode === "recording" &&
-            row.selectedRecording &&
-            row.selectedRecording.assetId !== row.recording?.assetId && (
-              <small>
-                当前成片仍使用上一段已确认录屏；预览新素材后可切换。
-              </small>
-            )}
-          {row.recording && (
-            <video
-              controls
-              muted
-              preload="metadata"
-              src={row.recording.src}
-              poster={row.recording.poster}
-              style={{ width: "100%", maxHeight: 220, marginTop: 10 }}
-            />
+          </header>
+          {!capabilities?.enabled && (
+            <div className="recordingNotice" role="status">
+              {capabilities?.reason || "正在检查录制服务…原截图仍可使用。"}
+              <details>
+                <summary>配置说明</summary>
+                <p>
+                  本地请使用 npm run workbench 启动，并安装 Chromium 和 FFmpeg。
+                  部署说明见
+                  docs/technical/website-recording.md；依赖就绪后会自动检测。
+                </p>
+              </details>
+            </div>
           )}
-        </div>
-      ))}
-    </section>
+          {
+            <div className="recordingBatchBar">
+              <details className="recordingSettings">
+                <summary>
+                  录制设置 ·{" "}
+                  {viewportPreset === "desktop" ? "桌面网页" : "移动网页"} ·{" "}
+                  {durationSeconds} 秒
+                </summary>
+                <div className="recordingControls">
+                  <select
+                    disabled={
+                      submitting || rows.some((row) => active.has(row.status))
+                    }
+                    aria-label="录制视口"
+                    value={viewportPreset}
+                    onChange={(event) => setViewport(event.target.value)}
+                  >
+                    <option value="desktop">桌面网页</option>
+                    <option value="mobile">移动网页</option>
+                  </select>
+                  <select
+                    disabled={
+                      submitting || rows.some((row) => active.has(row.status))
+                    }
+                    aria-label="录制时长"
+                    value={durationSeconds}
+                    onChange={(event) =>
+                      setDuration(Number(event.target.value))
+                    }
+                  >
+                    {[12, 16, 20].map((value) => (
+                      <option key={value} value={value}>
+                        {value} 秒
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </details>
+              <button
+                type="button"
+                disabled={
+                  !capabilities?.enabled ||
+                  submitting ||
+                  !rows.some((row) => row.productUrl && !active.has(row.status))
+                }
+                onClick={() => record(rows.map((row) => row.caseId))}
+              >
+                批量录制（
+                {
+                  rows.filter(
+                    (row) => row.productUrl && !active.has(row.status),
+                  ).length
+                }
+                ）
+              </button>
+            </div>
+          }
+          {error && <p role="alert">{error}</p>}
+          <div className="recordingWorkspace">
+            <nav className="recordingList" aria-label="网站素材案例列表">
+              {rows.map((row, index) => (
+                <button
+                  key={row.caseId}
+                  type="button"
+                  className={`recordingCaseButton${row.caseId === (rows.some((item) => item.caseId === activeCase) ? activeCase : rows[0]?.caseId) ? " active" : ""}`}
+                  aria-pressed={
+                    row.caseId ===
+                    (rows.some((item) => item.caseId === activeCase)
+                      ? activeCase
+                      : rows[0]?.caseId)
+                  }
+                  onClick={() => setActiveCase(row.caseId)}
+                >
+                  <strong>
+                    {cases[index]?.index} · {cases[index]?.title}
+                  </strong>
+                  <small>
+                    {row.visualMode === "recording" ? "使用录屏" : "原截图"}
+                    {row.status ? ` · ${labels[row.status] || row.status}` : ""}
+                  </small>
+                </button>
+              ))}
+            </nav>
+            <div className="recordingDetail">
+              {!rows.length && <p>导入周刊后，可在这里管理案例素材。</p>}
+              {rows.map((row, index) =>
+                row.caseId !==
+                (rows.some((item) => item.caseId === activeCase)
+                  ? activeCase
+                  : rows[0]?.caseId) ? null : (
+                  <div key={row.caseId} className="recordingCard">
+                    <strong className="recordingTitle">
+                      {cases[index]?.index} · {cases[index]?.title}
+                    </strong>
+                    <label
+                      className="recordingFieldLabel"
+                      htmlFor={`recording-url-${row.caseId}`}
+                    >
+                      产品官网网址
+                    </label>
+                    <input
+                      id={`recording-url-${row.caseId}`}
+                      aria-label={`${cases[index]?.title}产品网址`}
+                      type="url"
+                      key={`${row.caseId}:${row.productUrl}`}
+                      defaultValue={row.productUrl}
+                      placeholder="确认官网网址，例如 https://example.com"
+                      className="recordingUrl"
+                      onBlur={(event) => {
+                        if (event.target.value !== row.productUrl) {
+                          const changed = updateRecordingUrl(
+                            row,
+                            event.target.value,
+                          );
+                          if (
+                            event.target.value.trim() &&
+                            !changed.productUrl
+                          ) {
+                            setError("请输入有效的 HTTP 或 HTTPS 官网网址");
+                            event.target.value = row.productUrl;
+                          } else setRow(row.caseId, () => changed);
+                        }
+                      }}
+                    />
+                    {!row.productUrl &&
+                      cases[index]?.productUrlCandidates?.length > 0 && (
+                        <div className="recordingCandidates">
+                          <span>候选网址（点击确认）</span>
+                          {cases[index].productUrlCandidates.map((url) => (
+                            <button
+                              type="button"
+                              key={url}
+                              className="recordingCandidate"
+                              title={url}
+                              onClick={() =>
+                                setRow(row.caseId, (value) =>
+                                  updateRecordingUrl(value, url),
+                                )
+                              }
+                            >
+                              {new URL(url).hostname.replace(/^www\./, "")} ↗
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                      }}
+                    >
+                      {
+                        <button
+                          type="button"
+                          title={
+                            !capabilities?.enabled
+                              ? capabilities?.reason || "正在检查录制依赖"
+                              : !row.productUrl
+                                ? "请先确认产品官网网址"
+                                : "录制当前网站"
+                          }
+                          disabled={
+                            !capabilities?.enabled ||
+                            submitting ||
+                            !row.productUrl ||
+                            active.has(row.status)
+                          }
+                          onClick={() =>
+                            record([row.caseId], Boolean(row.recording))
+                          }
+                        >
+                          {row.recording ? "重新录制" : "录制网站"}
+                        </button>
+                      }
+                      {active.has(row.status) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            request(`jobs/${row.jobId}/cancel`, {
+                              method: "POST",
+                              body: "{}",
+                            })
+                              .then((job) =>
+                                setRows((value) =>
+                                  applyRecordingJob(value, job),
+                                ),
+                              )
+                              .catch((err) => setError(err.message))
+                          }
+                        >
+                          {rows.filter((other) => other.jobId === row.jobId)
+                            .length > 1
+                            ? "取消整批"
+                            : "取消"}
+                        </button>
+                      )}
+                      <span>{labels[row.status] || ""}</span>
+                      {row.error && (
+                        <span role="alert">
+                          {typeof row.error === "string"
+                            ? row.error
+                            : row.error.message}
+                        </span>
+                      )}
+                      <label>
+                        <input
+                          type="radio"
+                          checked={row.visualMode !== "recording"}
+                          onChange={() =>
+                            setRow(row.caseId, (value) => ({
+                              ...value,
+                              visualMode: "screenshot",
+                            }))
+                          }
+                        />
+                        原截图
+                      </label>
+                    </div>
+                    {row.visualMode === "recording" &&
+                      row.selectedRecording &&
+                      row.selectedRecording.assetId !==
+                        row.recording?.assetId && (
+                        <small>
+                          当前成片仍使用上一段已确认录屏；预览新素材后可切换。
+                        </small>
+                      )}
+                    {!row.recording && cases[index]?.image && (
+                      <figure className="recordingScreenshot">
+                        <img
+                          src={
+                            /^(https?:|data:|blob:|\/)/.test(cases[index].image)
+                              ? cases[index].image
+                              : `/${cases[index].image}`
+                          }
+                          alt={`${cases[index].title}原截图`}
+                        />
+                        <figcaption>当前素材 · 原截图</figcaption>
+                      </figure>
+                    )}
+                    {row.recording && (
+                      <video
+                        controls
+                        onPlay={() =>
+                          setReviewed((previous) =>
+                            new Set(previous).add(
+                              `${row.recording.assetId}:${row.recording.revision}`,
+                            ),
+                          )
+                        }
+                        muted
+                        preload="metadata"
+                        src={row.recording.src}
+                        poster={row.recording.poster}
+                        style={{ width: "100%", maxHeight: 220, marginTop: 10 }}
+                      />
+                    )}
+                    {row.recording && (
+                      <button
+                        type="button"
+                        className="recordingUse"
+                        disabled={
+                          !reviewed.has(
+                            `${row.recording.assetId}:${row.recording.revision}`,
+                          ) ||
+                          (row.visualMode === "recording" &&
+                            row.selectedRecording?.assetId ===
+                              row.recording.assetId &&
+                            row.selectedRecording?.revision ===
+                              row.recording.revision)
+                        }
+                        onClick={() =>
+                          setRow(row.caseId, (value) => ({
+                            ...value,
+                            visualMode: "recording",
+                            selectedRecording: value.recording,
+                          }))
+                        }
+                      >
+                        {row.visualMode === "recording" &&
+                        row.selectedRecording?.assetId ===
+                          row.recording.assetId &&
+                        row.selectedRecording?.revision ===
+                          row.recording.revision
+                          ? "已用于视频"
+                          : reviewed.has(
+                                `${row.recording.assetId}:${row.recording.revision}`,
+                              )
+                            ? "用于视频"
+                            : "请先播放预览"}
+                      </button>
+                    )}
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+        </section>
+      </dialog>
+    </>
   );
 }

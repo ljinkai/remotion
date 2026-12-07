@@ -1,7 +1,7 @@
 services:
   workbench:
     build: .
-    ports: ["5177:8080"]
+    ports: ["${RECORDING_WORKBENCH_PORT:-5178}:8080"]
     env_file: .env
     environment:
       PORT: 8080

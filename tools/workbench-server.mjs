@@ -131,12 +131,76 @@ const renderWorkbenchHtml = () => `<!doctype html>
         overflow: hidden;
       }
       .panel {
+        min-width: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-gutter: stable;
         display: flex;
         flex-direction: column;
         min-height: 0;
         padding: 16px 16px 12px;
         background: white;
         border-right: 1px solid #dde3ea;
+      }
+      .recordingPanel {
+        flex: 0 0 auto;
+        min-width: 0;
+        margin: 12px 0 16px;
+        padding: 14px;
+        border: 1px solid #dde3ea;
+        border-radius: 12px;
+        background: #f8fafc;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .recordingPanel h3 { margin: 0 0 8px; font-size: 16px; }
+      .recordingNotice { padding: 10px; border-radius: 8px; background: #fff8e6; color: #806020; font-size: 12px; overflow-wrap: anywhere; }
+      .recordingControls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+      .recordingPanel select, .recordingUrl { min-width: 0; max-width: 100%; border: 1px solid #cdd5df; border-radius: 7px; padding: 8px; background: white; color: #17202a; font: inherit; }
+      .recordingControls > button { width: 100%; }
+      .recordingPanel button { font-size: 12px; padding: 8px 10px; }
+      .recordingList { max-height: min(50vh, 480px); overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: auto; scrollbar-gutter: stable; }
+      .recordingCard { min-width: 0; border: 1px solid #e1e7ed; border-radius: 9px; background: white; padding: 12px; margin: 0 0 10px; overflow-wrap: anywhere; }
+      .recordingCard:last-child { margin-bottom: 0; }
+      .recordingTitle { display: block; font-size: 13px; line-height: 1.6; }
+      .recordingUrl { width: 100%; margin: 10px 0; }
+      .recordingCandidates { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; color: #687586; font-size: 12px; }
+      .recordingPanel .recordingCandidate { display: block; width: 100%; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; word-break: break-word; color: #0f766e; background: #edf7f5; font-weight: 500; }
+      .recordingPanel .recordingCandidate:hover { background: #dcefeb; }
+      .recordingPanel :is(button, input, select, .recordingList):focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+      .recordingDialog { width: min(1040px, 94vw); height: min(740px, 90dvh); max-height: 90dvh; padding: 0; border: 1px solid #dde3ea; border-radius: 16px; color: #17202a; box-shadow: 0 24px 80px #17202a40; }
+      .recordingDialog::backdrop { background: #17202a80; backdrop-filter: blur(3px); }
+      .recordingDialog .recordingPanel { height: 100%; display: flex; flex-direction: column; margin: 0; padding: 20px; border: 0; border-radius: 0; }
+      .recordingHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-shrink: 0; }
+      .recordingHeader p { margin: 0 0 12px; color: #687586; }
+      .recordingBatchBar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-shrink: 0; }
+      .recordingSettings summary { padding: 8px 0; cursor: pointer; color: #536170; }
+      .recordingDialog .recordingControls { margin: 4px 0; }
+      .recordingWorkspace { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; min-height: 0; flex: 1; }
+      .recordingDialog .recordingList { max-height: none; border-right: 1px solid #dde3ea; padding-right: 10px; }
+      .recordingPanel .recordingCaseButton { width: 100%; text-align: left; background: transparent; color: #536170; padding: 12px; margin-bottom: 6px; border: 1px solid transparent; }
+      .recordingCaseButton strong { display: block; line-height: 1.5; overflow-wrap: anywhere; font-weight: 600; }
+      .recordingCaseButton small { display: block; font-weight: 400; margin-top: 6px; color: #687586; }
+      .recordingPanel .recordingCaseButton:hover { background: #eef2f6; }
+      .recordingPanel .recordingCaseButton.active { background: #edf7f5; color: #0f766e; border-color: #b5dbd5; }
+      .recordingDetail { min-width: 0; overflow: auto; padding: 2px; }
+      .recordingDialog .recordingCard { padding: 16px; }
+      .recordingDialog .recordingTitle { font-size: 16px; margin-bottom: 20px; }
+      .recordingFieldLabel { display: block; font-size: 12px; color: #687586; }
+      .recordingDialog .recordingCandidates { flex-direction: row; flex-wrap: wrap; }
+      .recordingCandidates > span { width: 100%; }
+      .recordingDialog .recordingCandidate { width: auto; }
+      .recordingUse { margin-top: 12px; }
+      .recordingScreenshot { margin: 16px 0 0; text-align: center; }
+      .recordingScreenshot img { display: block; width: 100%; max-height: 260px; object-fit: contain; background: #eef2f6; border-radius: 8px; }
+      .recordingScreenshot figcaption { margin-top: 8px; color: #687586; font-size: 12px; }
+      .recordingNotice { flex-shrink: 0; margin: 0 0 12px; }
+      .recordingNotice summary { cursor: pointer; margin-top: 4px; }
+      @media (max-width: 640px) {
+        .recordingDialog .recordingPanel { padding: 12px; }
+        .recordingWorkspace { grid-template-columns: 1fr; grid-template-rows: 120px minmax(0, 1fr); gap: 10px; }
+        .recordingDialog .recordingList { border-right: 0; border-bottom: 1px solid #dde3ea; padding: 0 0 8px; }
+        .recordingBatchBar { flex-wrap: wrap; }
       }
       .workspace {
         display: flex;
@@ -200,7 +264,7 @@ const renderWorkbenchHtml = () => `<!doctype html>
       }
       .editorBody {
         flex: 1;
-        min-height: 0;
+        min-height: 240px;
         display: flex;
         flex-direction: column;
       }
@@ -779,7 +843,10 @@ const server = createServer(async (req, res) => {
       send(
         res,
         200,
-        await readFile(path.join(root, "src", "index.css"), "utf8"),
+        // The Workbench uses authored CSS, not Tailwind utilities. This import
+        // is a build directive for Remotion, not a browser URL.
+        (await readFile(path.join(root, "src", "index.css"), "utf8"))
+          .replace(/^@import\s+["']tailwindcss["'];\s*/m, ""),
         {
           "content-type": "text/css; charset=utf-8",
         },

@@ -58,7 +58,15 @@ export async function remoteCapabilities(env = process.env) {
       },
     );
     const health = await response.json();
-    return response.ok && health.enabled && health.isolation === "container-v1"
+    const runnerUrl = new URL(env.WEBSITE_RECORDING_RUNNER_URL);
+    const local =
+      env.WEBSITE_RECORDING_LOCAL === "1" &&
+      runnerUrl.protocol === "http:" &&
+      runnerUrl.hostname === "127.0.0.1" &&
+      health.isolation === "local-process-v1";
+    return response.ok &&
+      health.enabled &&
+      (health.isolation === "container-v1" || local)
       ? { enabled: true }
       : { enabled: false, reason: health.reason || "隔离录制服务未就绪" };
   } catch {

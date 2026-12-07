@@ -12,6 +12,8 @@ npm install
 npm run workbench
 ```
 
+网站录屏现可直接随 `npm run workbench` 启动，无需 Docker。首次需运行 `npx playwright install chromium` 并安装 FFmpeg；详见 [录屏说明](docs/technical/website-recording.md)。仅启动编辑工作台可用 `npm run workbench:basic`。
+
 Open the printed local URL, paste or import a Markdown file, then:
 
 1. **生成逐字稿**（通义千问）→ edit spoken lines

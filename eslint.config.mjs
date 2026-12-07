@@ -3,7 +3,11 @@ import { config } from "@remotion/eslint-config-flat";
 export default [
   ...config,
   {
-    files: ["tools/website-recording*.mjs", "tools/recording*.mjs"],
+    files: [
+      "tools/website-recording*.mjs",
+      "tools/recording*.mjs",
+      "tools/workbench-local*.mjs",
+    ],
     languageOptions: {
       globals: Object.fromEntries(
         [
@@ -27,10 +31,16 @@ export default [
   },
   {
     // These globals are used inside browser page.evaluate callbacks only.
-    files: ["tools/website-recording-capture.mjs"],
+    files: [
+      "tools/website-recording-capture.mjs",
+      "tools/website-recording-overlays.mjs",
+      "tools/website-recording-overlays.test.mjs",
+    ],
     languageOptions: {
       globals: {
         document: "readonly",
+        innerWidth: "readonly",
+        innerHeight: "readonly",
         window: "readonly",
         getComputedStyle: "readonly",
       },
