@@ -1,3 +1,4 @@
+import type { RecordingCaseFields } from "./recordingTypes";
 import { resolveTemplateId } from "./videoTemplates";
 import { resolveAspect } from "./videoFormats";
 
@@ -7,7 +8,7 @@ export type SubtitleCue = {
   endMs: number;
 };
 
-export type WeeklyCase = {
+export type WeeklyCase = RecordingCaseFields & {
   index: string;
   title: string;
   author: string;
@@ -319,6 +320,13 @@ export const normalizeVideoProps = (
           ? undefined
           : defaultVideoProps.audioSrc,
     cases: cases.map((item, index) => ({
+      caseId: item.caseId,
+      productUrl: item.productUrl,
+      productUrlCandidates: item.productUrlCandidates,
+      sourceIdentity: item.sourceIdentity,
+      sourceRevision: item.sourceRevision,
+      visualMode: item.visualMode,
+      recording: item.recording,
       index: clean(item.index, String(index + 1).padStart(2, "0")),
       title: clean(item.title, `条目 ${index + 1}`),
       author: (() => {

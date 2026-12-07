@@ -1,3 +1,4 @@
+import { recordingElement, planRecordingBeats } from "./recording-media.mjs";
 import { buildContentExplanation, enrichContentVisuals, hasNumericRange, sourceMetricItems } from "./host-content-visuals.mjs";
 
 const ICON_NAMES = new Set([
@@ -490,7 +491,19 @@ export const enrichBeatScenes = (beats, props) => {
     const profile = Array.isArray(props?.hostEvidence) ? props.hostEvidence.find((item) => item?.image === image) : null;
     return enrichEvidenceVisuals({ ...beat, headline, accent: headline?.includes(beat.accent) ? beat.accent : "", scene, elements: prioritized }, beat, caseItem, profile, caseNarrations.get(caseIndex), props?.locale);
   });
-  return enrichContentVisuals(enriched, props);
+  const visual = enrichContentVisuals(enriched, props);
+  const seenProducts = new Set();
+  return visual.map((beat, index) => {
+    const item = Number.isInteger(beat.caseIndex) ? props?.cases?.[beat.caseIndex] : null;
+    const expected = props?.contentMode && props.contentMode !== "weekly" ? null : recordingElement(item);
+    if (!expected || beat.section !== "case") return beat;
+    const original = beats[index];
+    const requested = original?.elements?.some((element) => element.type === "video" && element.assetId === expected.assetId && (element.revision == null || element.revision === expected.revision));
+    const firstProduct = !seenProducts.has(beat.caseIndex) && beat.scene !== "metric" && beat.scene !== "relationship";
+    if (firstProduct) seenProducts.add(beat.caseIndex);
+    if (!(firstProduct || requested || beat.scene === "product" || original?.scene === "product") || beat.elements.some((element) => element.type === "chart" || element.type === "relationship")) return beat;
+    return { ...beat, scene: "product", elements: [expected, ...beat.elements.filter((element) => !["video", "image"].includes(element.type))].slice(0, 4) };
+  });
 };
 
 export const validateBeats = (rawBeats, script, props) => {
@@ -551,15 +564,15 @@ const globalCues = (props) => {
 export const assignBeatTiming = (beats, props) => {
   const cues = globalCues(props);
   if (cues.length === 0) {
-    return beats.map((beat, index) => ({
+    return planRecordingBeats(beats.map((beat, index) => ({
       ...beat,
       startMs: index * BEAT_MS,
       endMs: (index + 1) * BEAT_MS,
-    }));
+    })), props);
   }
   let cursor = 0;
   let fallbackStart = cues[cues.length - 1]?.endMs || 0;
-  return beats.map((beat) => {
+  return planRecordingBeats(beats.map((beat) => {
     const target = normalizeCueText(beat.say);
     const startCue = cursor;
     let covered = "";
@@ -580,7 +593,7 @@ export const assignBeatTiming = (beats, props) => {
     const endMs = Math.max(used[used.length - 1].endMs, startMs + 400);
     fallbackStart = endMs;
     return { ...beat, startMs, endMs };
-  });
+  }), props);
 };
 
 export const finalizeBeats = (payload, script, props) => {

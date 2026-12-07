@@ -10,6 +10,7 @@
     "@remotion/tailwind-v4": "4.0.523",
     "dotenv": "^17.4.2",
     "microsoft-cognitiveservices-speech-sdk": "^1.51.0",
+    "playwright": "1.65.2",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "remotion": "4.0.523",
@@ -30,8 +31,8 @@
     "workbench": "node tools/workbench-server.mjs",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc",
-    "test": "node --test tools/script-intro.test.mjs tools/subtitle-cues.test.mjs tools/cover-images.test.mjs tools/weekly-cover-extract.test.mjs tools/continuous-narration.test.mjs tools/tts-cache.test.mjs tools/beat-spec.test.mjs tools/host-animation.test.mjs tools/host-presenter.test.mjs tools/host-scene.test.mjs tools/workbench-host.test.mjs tools/host-evidence.test.mjs tools/host-rich-scene.test.mjs tools/host-captions.test.mjs tools/host-content-visuals.test.mjs tools/host-explanation.test.mjs tools/host-locale.test.mjs tools/single-post.test.mjs tools/knowledge-content.test.mjs tools/knowledge-state.test.mjs tools/knowledge-layout.test.mjs tools/knowledge-visual.test.mjs"
+    "lint": "eslint src tools/website-recording*.mjs tools/recording*.mjs && tsc",
+    "test": "node --test tools/script-intro.test.mjs tools/subtitle-cues.test.mjs tools/cover-images.test.mjs tools/weekly-cover-extract.test.mjs tools/continuous-narration.test.mjs tools/tts-cache.test.mjs tools/beat-spec.test.mjs tools/host-animation.test.mjs tools/host-presenter.test.mjs tools/host-scene.test.mjs tools/workbench-host.test.mjs tools/host-evidence.test.mjs tools/host-rich-scene.test.mjs tools/host-captions.test.mjs tools/host-content-visuals.test.mjs tools/host-explanation.test.mjs tools/host-locale.test.mjs tools/single-post.test.mjs tools/knowledge-content.test.mjs tools/knowledge-state.test.mjs tools/knowledge-layout.test.mjs tools/knowledge-visual.test.mjs tools/website-recording.test.mjs tools/website-recording-client.test.mjs tools/website-recording-integration.test.mjs"
   },
   "sideEffects": [
     "*.css"

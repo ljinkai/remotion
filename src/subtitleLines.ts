@@ -14,7 +14,7 @@ export const stripSubtitlePunctuation = (text: string) =>
   String(text || "")
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
     .replace(STRIP_PUNCT, " ")
-    .replace(/\u0000/g, ".")
+    .split("\u0000").join(".")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -277,13 +277,13 @@ export const splitSubtitleLines = (raw: string): string[] => {
   if (text.includes("\n")) {
     return text
       .split(/\n+/)
-      .map((item) => item.replace(/\u0000/g, ".").trim())
+      .map((item) => item.split("\u0000").join(".").trim())
       .filter(Boolean);
   }
 
   return text
     .split(/[，,。．.；;！？!?\n]+/u)
-    .map((item) => stripSubtitlePunctuation(item.replace(/\u0000/g, ".")))
+    .map((item) => stripSubtitlePunctuation(item.split("\u0000").join(".")))
     .filter(Boolean);
 };
 
