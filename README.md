@@ -3,6 +3,8 @@
 Interactive Remotion workbench for turning a weekly Markdown document into a video.
 Also exposes an authenticated **render service API** for VidFlow (async jobs + webhook).
 
+周刊可选网站实录：在「网站素材」中确认产品官网，录制 12–20 秒滚动视频，预览后选择替换截图。普通模板和数字人模板均支持，原旁白/字幕时间轴不变。需要独立隔离录制服务；未配置时仍可照常使用截图。部署与使用见 [网站录屏说明](docs/technical/website-recording.md)。
+
 ## Commands
 
 ```console

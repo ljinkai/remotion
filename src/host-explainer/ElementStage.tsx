@@ -1,3 +1,4 @@
+import { WebsiteRecording } from "../WebsiteRecording";
 import { useHostLabels } from "./hostLocale";
 import React from "react";
 import { interpolate, useVideoConfig } from "remotion";
@@ -634,6 +635,7 @@ export const ElementStage: React.FC<{
     narration,
     durationFrames: visualDuration,
   };
+  const video = elements.find((element) => element.type === "video");
   const relationship = elements.find(
     (element) => element.type === "relationship",
   );
@@ -650,7 +652,11 @@ export const ElementStage: React.FC<{
       }}
     >
       <style>{`.hostSceneSvg svg{width:100%;height:100%;display:block}`}</style>
-      {kind === "relationship" && relationship?.type === "relationship" ? (
+      {video?.type === "video" && kind === "product" ? (
+        <div data-recording-asset={video.assetId} style={{ height: expanded ? 1020 : 850, width: "100%" }}>
+          <WebsiteRecording asset={video} frame={localFrame} mediaStartMs={video.mediaStartMs} fallbackSrc={video.fallbackSrc} />
+        </div>
+      ) : kind === "relationship" && relationship?.type === "relationship" ? (
         <>
           <RelationshipScene
             relation={relationship}

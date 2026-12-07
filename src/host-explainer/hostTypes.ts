@@ -1,3 +1,4 @@
+import type { RecordingCaseFields } from "../recordingTypes";
 export type HostIconName =
   | "chart"
   | "phone"
@@ -8,6 +9,7 @@ export type HostIconName =
   | "wave";
 
 export type HostElement =
+  | { type: "video"; assetId: string; revision: number; src: string; poster: string; durationMs: number; fallbackSrc: string; mediaStartMs: number; playbackGroupId: string }
   | { type: "text"; text: string; size: "m" | "l" | "xl" }
   | { type: "bar"; label: string; to: number; max?: number; note?: string }
   | {
@@ -68,7 +70,7 @@ export type HostBeat = {
   endMs: number;
 };
 
-export type HostCaseRef = {
+export type HostCaseRef = RecordingCaseFields & {
   index?: string;
   title?: string;
   image?: string;

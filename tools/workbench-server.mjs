@@ -17,7 +17,8 @@ import {
   listChineseVoices,
   resolveVoiceId,
 } from "./azure-voices.mjs";
-import { compositionIdForProps } from "./beat-spec.mjs";
+import { compositionIdForProps, finalizeBeats } from "./beat-spec.mjs";
+import { createWebsiteRecordingService } from "./website-recording-service.mjs";
 import { renderKnowledgeHtml } from "./knowledge-page.mjs";
 import { organizeKnowledge } from "./knowledge-script.mjs";
 import { buildKnowledgeProps, retimeKnowledgeProps } from "./knowledge-content.mjs";
@@ -44,6 +45,7 @@ const outDir = path.join(root, "out");
 const tmpDir = path.join(root, ".workbench");
 const port = Number(process.env.PORT || 5177);
 const host = process.env.HOST || "0.0.0.0";
+const websiteRecordings = await createWebsiteRecordingService(root);
 
 let clientBundle = null;
 let knowledgeBundle = null;
@@ -729,6 +731,16 @@ const server = createServer(async (req, res) => {
     );
     const pathname = url.pathname;
 
+    if (pathname.startsWith("/api/website-recording/") && !["GET", "HEAD"].includes(req.method)) {
+      // Browsers may submit cross-origin text/plain forms without a preflight.
+      // These controls share Workbench access, but must not accept such requests.
+      if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
+        sendJson(res, 403, { error: { code: "ORIGIN_DENIED", message: "请从当前工作台发起录制操作" } });
+        return;
+      }
+    }
+    if (await websiteRecordings.handle(req, res, url)) return;
+
     if (req.method === "GET" && pathname === "/") {
       send(res, 200, renderWorkbenchHtml(), {
         "content-type": "text/html; charset=utf-8",
@@ -908,11 +920,14 @@ const server = createServer(async (req, res) => {
         sendJson(res, 400, { error: "缺少 props" });
         return;
       }
-      const beats = await planBeats(
-        body.script,
-        await withVerifiedHostEvidence(body.props, root),
-      );
-      sendJson(res, 200, { beats });
+      const prepared = await websiteRecordings.prepareProps(body.props);
+      try {
+        const beats = await planBeats(
+          body.script,
+          await withVerifiedHostEvidence(prepared.props, root),
+        );
+        sendJson(res, 200, { beats });
+      } finally { await prepared.release(); }
       return;
     }
 
@@ -931,10 +946,20 @@ const server = createServer(async (req, res) => {
 
     if (req.method === "POST" && pathname === "/api/render") {
       const body = await readJson(req);
-      const result = await renderVideo(
-        retimeKnowledgeProps(await withVerifiedHostEvidence(body.props, root)),
-      );
-      sendJson(res, 200, result);
+      if (!body.props || typeof body.props !== "object") {
+        sendJson(res, 400, { error: "缺少 props" });
+        return;
+      }
+      const prepared = await websiteRecordings.prepareProps(body.props, { render: true });
+      try {
+        let props = retimeKnowledgeProps(await withVerifiedHostEvidence(prepared.props, root));
+        if (props.templateId === "host" && props.cases?.some(item => item.visualMode === "recording")) {
+          const script = { intro: props.introSubtitle || "", cases: props.cases.map(item => ({ index: item.index, narration: item.subtitle || "" })), closing: props.closingSubtitle || "" };
+          props = { ...props, beats: finalizeBeats({ beats: props.beats || [] }, script, props) };
+        }
+        const result = await renderVideo(props);
+        sendJson(res, 200, result);
+      } finally { await prepared.release(); }
       return;
     }
 
@@ -1038,7 +1063,8 @@ const server = createServer(async (req, res) => {
 
     send(res, 404, "Not found");
   } catch (error) {
-    sendJson(res, error?.statusCode === 400 ? 400 : 500, {
+    const status = error?.status || error?.statusCode;
+    sendJson(res, Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500, {
       error: formatRenderError(error),
     });
   }

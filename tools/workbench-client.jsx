@@ -1,5 +1,7 @@
+import { recordingFingerprint } from "./recording-client-state.mjs";
+import { WebsiteRecordingPanel } from "./website-recording-panel";
 import { Player } from "@remotion/player";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MyComponent } from "../src/Composition";
 import { HostExplainer } from "../src/host-explainer/HostFromBeats";
@@ -183,6 +185,8 @@ function App() {
   const [weeklyLoading, setWeeklyLoading] = useState(false);
   const [weeklyFilling, setWeeklyFilling] = useState(null);
   const [hostEvidence, setHostEvidence] = useState([]);
+  const [recordingRows, setRecordingRows] = useState([]);
+  const updateRecordingRows = useCallback((rows) => setRecordingRows(rows), []);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/host-evidence")
@@ -218,8 +222,10 @@ function App() {
                   : String(item.image || "").trim()
                     ? [item.image]
                     : [];
+          const recording = recordingRows.find((row) => row.identity && row.sourceRevision && row.caseId && row.issueId === `${weeklyLocale}:${parsedProps.issueNumber}` && (!source.caseId || row.caseId === source.caseId) && row.identity === recordingFingerprint([source.title, source.sourceIdentity || source.sourceBody || "", source.productUrl || ""]));
           return {
             ...item,
+            ...(recording ? { caseId: recording.caseId, sourceRevision: recording.sourceRevision, productUrl: recording.productUrl, visualMode: recording.visualMode, recording: recording.selectedRecording || undefined } : { visualMode: "screenshot", recording: undefined }),
             image: images[0] || item.image || "",
             images,
           };
@@ -239,6 +245,8 @@ function App() {
     templateId,
     aspect,
     hostEvidence,
+    recordingRows,
+    weeklyLocale,
   ]);
   const hostWorkflow = useMemo(
     () => hostWorkflowState(props, beats, props.locale === "en" ? enSampleHostProps : sampleHostProps),
@@ -667,7 +675,7 @@ function App() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          props: synthesizedProps ?? scriptedProps,
+          props,
           script,
         }),
       });
@@ -873,6 +881,8 @@ function App() {
             </div>
           )}
         </div>
+
+        <WebsiteRecordingPanel key={`${weeklyLocale}:${parsedProps.issueNumber}`} cases={parsedProps.cases} issueId={`${weeklyLocale}:${parsedProps.issueNumber}`} onChange={updateRecordingRows} />
 
         <div className="editorTabs" role="tablist">
           <button

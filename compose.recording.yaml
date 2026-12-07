@@ -1,0 +1,48 @@
+services:
+  workbench:
+    build: .
+    ports: ["5177:8080"]
+    env_file: .env
+    environment:
+      PORT: 8080
+      HOST: 0.0.0.0
+      WEBSITE_RECORDING_RUNNER_URL: http://recording-runner:8091
+      WEBSITE_RECORDING_RUNNER_TOKEN: ${WEBSITE_RECORDING_RUNNER_TOKEN:?Set a random recording worker token}
+    volumes:
+      - recording-state:/app/.workbench
+      - recording-assets:/app/public/generated/website-recordings
+    networks: [default, recording-internal]
+  recording-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.recording
+    environment:
+      WEBSITE_RECORDING_RUNNER_TOKEN: ${WEBSITE_RECORDING_RUNNER_TOKEN:?Set a random recording worker token}
+    networks: [recording-internal]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp:size=512m, /run:size=1m]
+    shm_size: 256mb
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    depends_on: [recording-proxy]
+  recording-proxy:
+    build: .
+    entrypoint: [node, tools/website-recording-proxy.mjs]
+    user: node
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    networks: [recording-internal, default]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+networks:
+  recording-internal:
+    internal: true
+volumes:
+  recording-state:
+  recording-assets:

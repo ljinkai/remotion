@@ -1,3 +1,4 @@
+import { recordingAsset } from "./recording-media.mjs";
 import { getScriptLlmConfig } from "./script-llm.mjs";
 import { finalizeBeats, narrationLines } from "./beat-spec.mjs";
 
@@ -24,6 +25,7 @@ const extractJsonObject = (text) => {
 const caseContext = (props) =>
   (props?.cases || []).map((item, index) => ({
     index,
+    allowedRecording: recordingAsset(item) ? { assetId: item.recording.assetId, revision: item.recording.revision } : null,
     title: item.title || "",
     metric: item.metric || "",
     image: item.image || "",
@@ -53,6 +55,7 @@ export const buildBeatPrompt = (script, props) => {
   return `${english ? "LANGUAGE: English. All generated headlines, accents, titles, item labels, notes and captions MUST be in English, copied from the English source. Do not translate English narration or emit Chinese display text. Preserve whole words and all source units.\n\n" : ""}把逐字稿每一行变成一条叙事分镜，设计视频中间内容区。保留每行原始说法和顺序，按实际信息选择主视觉与辅助信息，不强制卡片网格。
 
 规则：
+- 如案例有 allowedRecording，产品展示可用 {type:"video",assetId:已给定ID,revision:已给定版本}，不要编造视频 URL。指标和关系证据继续保留来源图片。
 - beats 长度必须等于行数，顺序一致。say 原样复制，禁止合并、拆分或改写行。
 - 每条提供 scene：product（产品展示）、metric（真实指标）、steps（真实操作步骤）、statement（能力或结论）、relationship（真实关系或策略聚焦）。选择应来自句子的叙事作用，不能只看“自动”“应用”等单个词就画手机。
 - 使用一个主要内容元素，可加辅助文字或图形，总计1到4个元素。元素可用 text、card、image、bar、phone、icon、svg、chart、relationship、explanation，不添加未定义字段。

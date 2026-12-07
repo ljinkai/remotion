@@ -1,3 +1,4 @@
+import { normalizeProductUrl } from "../tools/recording-media.mjs";
 import {
   CASE_COLORS,
   defaultVideoProps,
@@ -301,7 +302,7 @@ const bodyText = (lines: string[]) =>
     .filter((line) => !isAuthorMetaLine(line))
     .filter(
       (line) =>
-        !/^[-*]?\s*(作者|author|日期|date|指标|metric|图片|image|img|标签|fallback|副标题|subtitle|旁白|narration)\s*[:：]/i.test(
+        !/^[-*]?\s*(作者|author|日期|date|指标|metric|图片|image|img|标签|fallback|副标题|subtitle|旁白|narration|产品网址|产品地址|官网|product URL|product_url|案例ID|case ID)\s*[:：]/i.test(
           line,
         ),
     )
@@ -444,6 +445,10 @@ export const parseMarkdownToVideo = (
 
     return {
       index: String(index + 1).padStart(2, "0"),
+      caseId: fieldValue(section.body, ["案例ID", "case ID"]) || undefined,
+      productUrl: normalizeProductUrl(fieldValue(section.body, ["产品网址", "产品地址", "官网", "product URL", "product_url"])) || undefined,
+      productUrlCandidates: [...new Set(section.body.flatMap((line) => !/^\s*(?:!\[|图片[:：]|image:|<img)/i.test(line) ? [...line.matchAll(/https?:\/\/[^\s<>)\]"']+/gi)].map((match) => normalizeProductUrl(match[0])).filter(Boolean) : []))],
+      sourceIdentity: section.body.join("\n").trim(),
       title,
       author,
       date,

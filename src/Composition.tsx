@@ -1,4 +1,6 @@
 import { getImageDimensions } from "@remotion/media-utils";
+import { WebsiteRecording } from "./WebsiteRecording";
+import { recordingAsset } from "../tools/recording-media.mjs";
 import {
   AbsoluteFill,
   Audio,
@@ -738,6 +740,7 @@ const CaseScene: React.FC<{
   const imageY = isTall
     ? 0
     : interpolate(progress, [0, 1], [0, -16], clamp);
+  const selectedRecording = recordingAsset(item);
   const showFallbackOnly = !hasImageSrc || imageBroken;
   const stageClass = [
     "imageStage",
@@ -755,7 +758,9 @@ const CaseScene: React.FC<{
     <AbsoluteFill className="caseSceneLayout">
       <div className="caseImageRegion">
         <div className={stageClass}>
-          {!showFallbackOnly ? (
+          {selectedRecording ? (
+            <WebsiteRecording asset={selectedRecording} frame={frame} fallbackSrc={src || selectedRecording.poster} />
+          ) : !showFallbackOnly ? (
             <CaseImage
               key={src}
               src={src}
