@@ -392,7 +392,7 @@ const parseCoverImages = (meta: Record<string, string>): string[] => {
     }
     seen.add(url);
     out.push(url);
-    if (out.length >= 3) {
+    if (out.length >= 4) {
       break;
     }
   }
@@ -488,7 +488,7 @@ export const parseMarkdownToVideo = (
   const coverImagesFallback = cases
     .map((item) => item.image.trim())
     .filter(Boolean)
-    .slice(0, 3);
+    .slice(0, 4);
   const coverImages =
     coverImagesFromMeta.length > 0 ? coverImagesFromMeta : coverImagesFallback;
 

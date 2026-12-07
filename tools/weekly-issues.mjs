@@ -372,7 +372,7 @@ const ensureLocaleFrontmatter = (markdown, locale, issue) => {
   return `---\n${fm}\n---\n${rest}`;
 };
 
-const MAX_COVER_IMAGES = 3;
+const MAX_COVER_IMAGES = 4;
 
 const isRenderedCoverUrl = (url) =>
   /weekly-covers(?:-en)?\//i.test(url) || /\/covers?\//i.test(url);

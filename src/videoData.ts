@@ -252,7 +252,7 @@ export const normalizeVideoProps = (
     ? source.coverImages
         .map((u) => (typeof u === "string" ? u.trim() : ""))
         .filter(Boolean)
-        .slice(0, 3)
+        .slice(0, 4)
     : undefined;
 
   const locale =

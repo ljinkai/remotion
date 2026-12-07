@@ -1,16 +1,19 @@
+import { getImageDimensions } from "@remotion/media-utils";
 import {
   AbsoluteFill,
   Audio,
   Composition,
   Img,
   Sequence,
+  continueRender,
+  delayRender,
   interpolate,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
   type CalculateMetadataFunction,
 } from "remotion";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   buildSceneSegments,
   defaultVideoProps,
@@ -293,6 +296,44 @@ const LANDSCAPE_COVER_GRIDS: Record<number, CoverTileLayout[]> = {
       z: 1,
     },
   ],
+  4: [
+    {
+      top: "4%",
+      left: "1%",
+      width: "52%",
+      height: "92%",
+      driftX: -6,
+      driftY: 6,
+      z: 1,
+    },
+    {
+      top: "2%",
+      left: "68%",
+      width: "30%",
+      height: "42%",
+      driftX: 8,
+      driftY: -6,
+      z: 2,
+    },
+    {
+      top: "6%",
+      left: "30%",
+      width: "42%",
+      height: "48%",
+      driftX: 4,
+      driftY: -4,
+      z: 3,
+    },
+    {
+      top: "44%",
+      left: "48%",
+      width: "48%",
+      height: "52%",
+      driftX: 6,
+      driftY: 8,
+      z: 4,
+    },
+  ],
 };
 
 /** Portrait magazine grids — axis-swapped for 9:16 (big top + stacked bottom). */
@@ -357,6 +398,44 @@ const PORTRAIT_COVER_GRIDS: Record<number, CoverTileLayout[]> = {
       z: 1,
     },
   ],
+  4: [
+    {
+      top: "2%",
+      left: "2%",
+      width: "58%",
+      height: "58%",
+      driftX: -6,
+      driftY: 6,
+      z: 1,
+    },
+    {
+      top: "0%",
+      left: "58%",
+      width: "40%",
+      height: "36%",
+      driftX: 6,
+      driftY: -6,
+      z: 2,
+    },
+    {
+      top: "22%",
+      left: "18%",
+      width: "64%",
+      height: "34%",
+      driftX: 4,
+      driftY: -4,
+      z: 3,
+    },
+    {
+      top: "48%",
+      left: "28%",
+      width: "68%",
+      height: "48%",
+      driftX: 6,
+      driftY: 8,
+      z: 4,
+    },
+  ],
 };
 
 const CoverImageBackdrop: React.FC<{
@@ -365,7 +444,7 @@ const CoverImageBackdrop: React.FC<{
 }> = ({ images, portrait }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const urls = images.map((src) => src.trim()).filter(Boolean).slice(0, 3);
+  const urls = images.map((src) => src.trim()).filter(Boolean).slice(0, 4);
   const n = urls.length;
   const grids = portrait ? PORTRAIT_COVER_GRIDS : LANDSCAPE_COVER_GRIDS;
   const layouts = grids[n] || grids[3];
@@ -377,13 +456,13 @@ const CoverImageBackdrop: React.FC<{
   const fullBleed = n === 1;
 
   return (
-    <AbsoluteFill className="coverBackdrop">
+    <AbsoluteFill className="coverBackdrop coverBackdrop--poster">
       {urls.map((src, index) => {
         const layout = layouts[index % layouts.length];
         const zoom = interpolate(
           frame,
           [0, Math.max(durationInFrames - 1, 1)],
-          [1.04, 1.12],
+          [1.02, 1.08],
           clamp,
         );
         const shiftX = interpolate(
@@ -403,7 +482,9 @@ const CoverImageBackdrop: React.FC<{
           <div
             key={`${src}-${index}`}
             className={
-              fullBleed ? "coverTile coverTile--full" : "coverTile coverTile--mag"
+              fullBleed
+                ? "coverTile coverTile--full"
+                : "coverTile coverTile--poster"
             }
             style={{
               top: layout.top,
@@ -414,7 +495,7 @@ const CoverImageBackdrop: React.FC<{
             }}
           >
             <Img
-              className="coverTileImg"
+              className="coverTileImg coverTileImg--poster"
               src={assetSrc(src)}
               onError={(event) => {
                 event.currentTarget.style.display = "none";
@@ -426,8 +507,6 @@ const CoverImageBackdrop: React.FC<{
           </div>
         );
       })}
-      <AbsoluteFill className="coverBackdropVeil" style={{ zIndex: 2 }} />
-      <AbsoluteFill className="coverBackdropGrain" style={{ zIndex: 3 }} />
     </AbsoluteFill>
   );
 };
@@ -446,8 +525,6 @@ const CoverScene: React.FC<{
   const brand = isEn
     ? video.headerTitle || "Indie Maker Weekly"
     : video.headerTitle || "独立开发变现周刊";
-  const mark = isEn ? "soloez" : "ezindie";
-  const footerLabel = `${brand} · ${mark}`;
 
   const rawTheme = video.coverTitle.trim();
   const themeTitle =
@@ -464,47 +541,27 @@ const CoverScene: React.FC<{
   const coverImages =
     video.coverImages && video.coverImages.length > 0
       ? video.coverImages
-      : video.cases.map((item) => item.image).filter(Boolean).slice(0, 3);
+      : video.cases.map((item) => item.image).filter(Boolean).slice(0, 4);
+
+  const brandSize = portrait ? 48 : 88;
+  const themeSize = portrait
+    ? Math.min(44, Math.max(32, Math.round(heroSize * 0.7)))
+    : Math.min(56, Math.max(40, Math.round(heroSize * 0.55)));
 
   return (
     <AbsoluteFill className="coverSceneLayout">
-      <CoverImageBackdrop images={coverImages} portrait={portrait} />
-      <section className="coverScene">
-        <div className="coverMain">
-          <div className="coverBrandBlock">
-            <p
-              className="coverIssueLabel"
-              style={{ fontSize: portrait ? 38 : 48 }}
-            >
-              {issueLabel}
-            </p>
-            <div
-              className="coverBrandLine"
-              style={{ width: portrait ? 120 : 160 }}
-            />
-            <div className="coverThemeBlock">
-              <h1
-                className="coverThemeTitle"
-                style={{ fontSize: heroSize }}
-              >
-                {headline}
-              </h1>
-              {video.coverSubtitle && video.coverSubtitle !== headline ? (
-                <span
-                  className="coverThemeSub"
-                  style={{ fontSize: portrait ? 38 : 48 }}
-                >
-                  {video.coverSubtitle}
-                </span>
-              ) : null}
-            </div>
-            <p
-              className="coverFooterBrand"
-              style={{ fontSize: portrait ? 26 : 34 }}
-            >
-              {footerLabel}
-            </p>
-          </div>
+      <section className="coverScene coverPage coverPage--poster">
+        <header className="coverHeader coverHeader--poster">
+          <h1 className="coverBrandTitle" style={{ fontSize: brandSize }}>
+            {isEn ? `${brand} (${issueLabel})` : `${brand}（${issueLabel}）`}
+          </h1>
+          <p className="coverPosterTheme" style={{ fontSize: themeSize }}>
+            {headline}
+          </p>
+        </header>
+        <div className="coverWave" aria-hidden="true" />
+        <div className="coverCollage coverCollage--poster">
+          <CoverImageBackdrop images={coverImages} portrait={portrait} />
         </div>
       </section>
       {showBottomChrome ? (
@@ -524,7 +581,7 @@ const stripIssueParen = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-type ImageShape = "unknown" | "landscape" | "portrait";
+type ImageShape = "unknown" | "landscape" | "portrait" | "tall";
 
 const caseImageSrcs = (item: WeeklyCase) => {
   const seen = new Set<string>();
@@ -540,27 +597,32 @@ const caseImageSrcs = (item: WeeklyCase) => {
   return srcs;
 };
 
+const classifyImageShape = (width: number, height: number): ImageShape => {
+  if (!width || !height) {
+    return "unknown";
+  }
+  const ratio = height / width;
+  // Long X screenshots / phone captures — zoom then scroll top→bottom.
+  if (ratio >= 1.35) {
+    return "tall";
+  }
+  if (ratio > 1.12) {
+    return "portrait";
+  }
+  return "landscape";
+};
+
 const CaseImage: React.FC<{
   src: string;
   imageScale: number;
   imageY: number;
-  onShape: (shape: ImageShape) => void;
+  scrollY?: number;
+  tall?: boolean;
   onBroken: () => void;
-}> = ({ src, imageScale, imageY, onShape, onBroken }) => {
-
+}> = ({ src, imageScale, imageY, scrollY = 0, tall = false, onBroken }) => {
   if (!src) {
     return null;
   }
-
-  const markShape = (event: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = event.currentTarget;
-    if (!img.naturalWidth || !img.naturalHeight) {
-      return;
-    }
-    onShape(
-      img.naturalHeight > img.naturalWidth * 1.12 ? "portrait" : "landscape",
-    );
-  };
 
   return (
     <>
@@ -570,7 +632,6 @@ const CaseImage: React.FC<{
           event.currentTarget.style.display = "none";
           onBroken();
         }}
-        onLoad={markShape}
         src={assetSrc(src)}
         style={{
           transform: `translateY(${imageY}px) scale(${imageScale})`,
@@ -582,8 +643,16 @@ const CaseImage: React.FC<{
           event.currentTarget.style.display = "none";
           onBroken();
         }}
-        onLoad={markShape}
         src={assetSrc(src)}
+        style={
+          tall
+            ? {
+                objectFit: "cover",
+                objectPosition: `center ${scrollY}%`,
+                transform: `scale(${imageScale})`,
+              }
+            : undefined
+        }
       />
     </>
   );
@@ -596,20 +665,27 @@ const CaseScene: React.FC<{
   durationInFrames: number;
 }> = ({ item, portrait = false, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const progress = sceneProgress(frame, durationInFrames);
-  const imageScale = interpolate(progress, [0, 1], [1.04, 1.01]);
-  const imageY = interpolate(progress, [0, 1], [0, -16]);
   const meta = [item.author, item.date]
     .filter((part) => part && part !== "Unknown")
     .join(" · ");
   const images = caseImageSrcs(item);
+  const sliceFrames = Math.max(
+    1,
+    Math.floor(durationInFrames / Math.max(images.length, 1)),
+  );
   const imageIndex =
     images.length <= 1
       ? 0
       : Math.min(
           images.length - 1,
-          Math.floor((frame / Math.max(durationInFrames, 1)) * images.length),
+          Math.floor(frame / sliceFrames),
         );
+  const localFrame = frame - imageIndex * sliceFrames;
+  const localDuration = Math.min(
+    sliceFrames,
+    Math.max(1, durationInFrames - imageIndex * sliceFrames),
+  );
+  const progress = sceneProgress(localFrame, localDuration);
   const src = images[imageIndex] || "";
   const hasImageSrc = Boolean(src);
   const [imageShape, setImageShape] = useState<ImageShape>("unknown");
@@ -620,10 +696,53 @@ const CaseScene: React.FC<{
     setImageBroken(false);
     setImageShape("unknown");
   }
+
+  useEffect(() => {
+    if (!src) {
+      setImageShape("unknown");
+      return;
+    }
+    let cancelled = false;
+    const handle = delayRender(`case-image-shape:${src}`);
+    getImageDimensions(assetSrc(src))
+      .then((dims) => {
+        if (!cancelled) {
+          setImageShape(classifyImageShape(dims.width, dims.height));
+        }
+        continueRender(handle);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          // Prefer scroll over tiny contain when dimensions cannot be probed.
+          setImageShape("tall");
+        }
+        continueRender(handle);
+      });
+    return () => {
+      cancelled = true;
+      continueRender(handle);
+    };
+  }, [src]);
+
+  const isTall = imageShape === "tall";
+  // Mild Ken Burns for normal images; tall X posts zoom in then scroll top→bottom.
+  const imageScale = isTall
+    ? interpolate(progress, [0, 0.1, 1], [1.05, 1.07, 1.06], clamp)
+    : interpolate(progress, [0, 1], [1.04, 1.01], clamp);
+  const scrollY = interpolate(
+    progress,
+    [0, 0.12, 0.92, 1],
+    [0, 0, 100, 100],
+    clamp,
+  );
+  const imageY = isTall
+    ? 0
+    : interpolate(progress, [0, 1], [0, -16], clamp);
   const showFallbackOnly = !hasImageSrc || imageBroken;
   const stageClass = [
     "imageStage",
     showFallbackOnly ? "imageStage--empty" : "",
+    !showFallbackOnly && imageShape === "tall" ? "imageStage--tall" : "",
     !showFallbackOnly && imageShape === "portrait" ? "imageStage--portrait" : "",
     !showFallbackOnly && imageShape === "landscape"
       ? "imageStage--landscape"
@@ -642,7 +761,8 @@ const CaseScene: React.FC<{
               src={src}
               imageScale={imageScale}
               imageY={imageY}
-              onShape={setImageShape}
+              scrollY={isTall ? scrollY : 0}
+              tall={isTall}
               onBroken={() => setImageBroken(true)}
             />
           ) : (
