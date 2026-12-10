@@ -1,3 +1,9 @@
+import { usePosterFont } from "./usePosterFont";
+import {
+  posterThemeParts,
+  posterThemeSize,
+  posterThemeText,
+} from "./coverPoster";
 import { getImageDimensions } from "@remotion/media-utils";
 import { WebsiteRecording } from "./WebsiteRecording";
 import { recordingAsset } from "../tools/recording-media.mjs";
@@ -211,8 +217,7 @@ const Header: React.FC<{ video: WeeklyVideoProps }> = ({ video }) => {
     [0, 100],
     clamp,
   );
-  const site =
-    video.locale === "en" ? "soloez.com" : "ezindie.com";
+  const site = video.locale === "en" ? "soloez.com" : "ezindie.com";
 
   return (
     <div className="header">
@@ -240,105 +245,104 @@ type CoverTileLayout = {
 const LANDSCAPE_COVER_GRIDS: Record<number, CoverTileLayout[]> = {
   1: [
     {
-      top: "0%",
-      left: "0%",
-      width: "100%",
-      height: "100%",
-      driftX: 12,
-      driftY: -10,
+      top: "5%",
+      left: "16%",
+      width: "68%",
+      height: "89%",
+      driftX: 0,
+      driftY: -6,
       z: 1,
     },
   ],
   2: [
     {
-      top: "4.5%",
-      left: "3%",
-      width: "54.5%",
-      height: "91%",
-      driftX: -14,
-      driftY: 10,
-      z: 2,
+      top: "8%",
+      left: "6%",
+      width: "59%",
+      height: "82%",
+      driftX: -4,
+      driftY: 4,
+      z: 1,
     },
     {
-      top: "4.5%",
-      left: "59.5%",
-      width: "37.5%",
-      height: "91%",
-      driftX: 12,
-      driftY: -8,
-      z: 1,
+      top: "22%",
+      left: "43%",
+      width: "51%",
+      height: "73%",
+      driftX: 4,
+      driftY: -4,
+      z: 2,
     },
   ],
   3: [
     {
-      top: "4.5%",
-      left: "3%",
-      width: "54.5%",
-      height: "91%",
-      driftX: -12,
-      driftY: 10,
+      top: "10%",
+      left: "6%",
+      width: "46%",
+      height: "82%",
+      driftX: -4,
+      driftY: 4,
+      z: 1,
+    },
+    {
+      top: "4%",
+      left: "29%",
+      width: "45%",
+      height: "81%",
+      driftX: 2,
+      driftY: -4,
       z: 2,
     },
     {
-      top: "4.5%",
-      left: "59.5%",
-      width: "37.5%",
-      height: "43.5%",
-      driftX: 10,
-      driftY: -8,
-      z: 1,
-    },
-    {
-      top: "52%",
-      left: "59.5%",
-      width: "37.5%",
-      height: "43.5%",
-      driftX: 8,
-      driftY: 12,
-      z: 1,
+      top: "39%",
+      left: "53%",
+      width: "41%",
+      height: "56%",
+      driftX: 4,
+      driftY: 2,
+      z: 3,
     },
   ],
   4: [
     {
-      top: "4%",
-      left: "1%",
-      width: "52%",
-      height: "92%",
-      driftX: -6,
-      driftY: 6,
+      top: "10%",
+      left: "6%",
+      width: "43%",
+      height: "82%",
+      driftX: -4,
+      driftY: 4,
       z: 1,
     },
     {
-      top: "2%",
-      left: "68%",
-      width: "30%",
-      height: "42%",
-      driftX: 8,
-      driftY: -6,
+      top: "8%",
+      left: "55%",
+      width: "35%",
+      height: "79%",
+      driftX: 4,
+      driftY: -4,
       z: 2,
     },
     {
-      top: "6%",
-      left: "30%",
-      width: "42%",
-      height: "48%",
-      driftX: 4,
+      top: "4%",
+      left: "29%",
+      width: "43%",
+      height: "80%",
+      driftX: 0,
       driftY: -4,
       z: 3,
     },
     {
-      top: "44%",
-      left: "48%",
-      width: "48%",
+      top: "43%",
+      left: "53%",
+      width: "41%",
       height: "52%",
-      driftX: 6,
-      driftY: 8,
+      driftX: 4,
+      driftY: 2,
       z: 4,
     },
   ],
 };
 
-/** Portrait magazine grids — axis-swapped for 9:16 (big top + stacked bottom). */
 const PORTRAIT_COVER_GRIDS: Record<number, CoverTileLayout[]> = {
   1: [
     {
@@ -446,7 +450,10 @@ const CoverImageBackdrop: React.FC<{
 }> = ({ images, portrait }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const urls = images.map((src) => src.trim()).filter(Boolean).slice(0, 4);
+  const urls = images
+    .map((src) => src.trim())
+    .filter(Boolean)
+    .slice(0, 4);
   const n = urls.length;
   const grids = portrait ? PORTRAIT_COVER_GRIDS : LANDSCAPE_COVER_GRIDS;
   const layouts = grids[n] || grids[3];
@@ -454,8 +461,6 @@ const CoverImageBackdrop: React.FC<{
   if (n === 0) {
     return <AbsoluteFill className="coverBackdrop coverBackdrop--empty" />;
   }
-
-  const fullBleed = n === 1;
 
   return (
     <AbsoluteFill className="coverBackdrop coverBackdrop--poster">
@@ -483,11 +488,7 @@ const CoverImageBackdrop: React.FC<{
         return (
           <div
             key={`${src}-${index}`}
-            className={
-              fullBleed
-                ? "coverTile coverTile--full"
-                : "coverTile coverTile--poster"
-            }
+            className="coverTile coverTile--poster"
             style={{
               top: layout.top,
               left: layout.left,
@@ -517,16 +518,17 @@ const CoverScene: React.FC<{
   video: WeeklyVideoProps;
   portrait?: boolean;
 }> = ({ video, portrait = false }) => {
+  usePosterFont();
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const showBottomChrome = frame >= fps;
   const isEn = video.locale === "en";
   const issueLabel = isEn
     ? `Issue ${video.issueNumber}`
     : `第${video.issueNumber}期`;
   const brand = isEn
-    ? video.headerTitle || "Indie Maker Weekly"
-    : video.headerTitle || "独立开发变现周刊";
+    ? stripIssueParen(video.headerTitle || "Indie Maker Weekly")
+    : stripIssueParen(video.headerTitle || "独立开发变现周刊");
 
   const rawTheme = video.coverTitle.trim();
   const themeTitle =
@@ -538,30 +540,60 @@ const CoverScene: React.FC<{
           .replace(new RegExp(`^${brand}[：:\\s]*`), "")
           .trim() || rawTheme
       : "";
-  const headline = themeTitle || issueLabel;
-  const heroSize = fitCoverTitleSize(headline, portrait);
+  const headline = posterThemeText(
+    themeTitle || video.coverSubtitle || issueLabel,
+  );
   const coverImages =
     video.coverImages && video.coverImages.length > 0
       ? video.coverImages
-      : video.cases.map((item) => item.image).filter(Boolean).slice(0, 4);
+      : video.cases
+          .map((item) => item.image)
+          .filter(Boolean)
+          .slice(0, 4);
 
-  const brandSize = portrait ? 48 : 88;
-  const themeSize = portrait
-    ? Math.min(44, Math.max(32, Math.round(heroSize * 0.7)))
-    : Math.min(56, Math.max(40, Math.round(heroSize * 0.55)));
+  const brandSize = portrait ? 46 : 52;
+  const safeTop = Math.round(height * 0.1);
+  const headerHeight = Math.round(height * (portrait ? 0.42 : 0.48));
+  const themeSize = posterThemeSize(
+    headline,
+    width - (portrait ? 112 : 224),
+    headerHeight - safeTop - brandSize * 1.2 - 52,
+  );
 
   return (
     <AbsoluteFill className="coverSceneLayout">
       <section className="coverScene coverPage coverPage--poster">
-        <header className="coverHeader coverHeader--poster">
-          <h1 className="coverBrandTitle" style={{ fontSize: brandSize }}>
-            {isEn ? `${brand} (${issueLabel})` : `${brand}（${issueLabel}）`}
-          </h1>
+        <header
+          className="coverHeader coverHeader--poster"
+          style={{ height: headerHeight, paddingTop: safeTop }}
+        >
+          <div className="coverMasthead">
+            <h1 className="coverBrandTitle" style={{ fontSize: brandSize }}>
+              {brand}
+            </h1>
+            <span className="coverPosterIssue">#{video.issueNumber}</span>
+          </div>
           <p className="coverPosterTheme" style={{ fontSize: themeSize }}>
-            {headline}
+            {posterThemeParts(headline).map((part, index) =>
+              part.money ? (
+                <mark key={index}>{part.text}</mark>
+              ) : (
+                <React.Fragment key={index}>{part.text}</React.Fragment>
+              ),
+            )}
           </p>
         </header>
-        <div className="coverWave" aria-hidden="true" />
+        <svg
+          className="coverWave"
+          viewBox="0 0 1200 32"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 13 C100 23 205 23 310 12 S480 5 590 15 S800 26 970 15 S1120 4 1200 7 L1200 32 L0 32 Z"
+            fill="#62645f"
+          />
+        </svg>
         <div className="coverCollage coverCollage--poster">
           <CoverImageBackdrop images={coverImages} portrait={portrait} />
         </div>
@@ -580,6 +612,7 @@ const CoverScene: React.FC<{
 const stripIssueParen = (text: string) =>
   String(text || "")
     .replace(/[（(]\s*第\s*\d+\s*期\s*[）)]/g, "")
+    .replace(/\s*\(Issue\s+\d+\)/gi, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -678,10 +711,7 @@ const CaseScene: React.FC<{
   const imageIndex =
     images.length <= 1
       ? 0
-      : Math.min(
-          images.length - 1,
-          Math.floor(frame / sliceFrames),
-        );
+      : Math.min(images.length - 1, Math.floor(frame / sliceFrames));
   const localFrame = frame - imageIndex * sliceFrames;
   const localDuration = Math.min(
     sliceFrames,
@@ -737,16 +767,16 @@ const CaseScene: React.FC<{
     [0, 0, 100, 100],
     clamp,
   );
-  const imageY = isTall
-    ? 0
-    : interpolate(progress, [0, 1], [0, -16], clamp);
+  const imageY = isTall ? 0 : interpolate(progress, [0, 1], [0, -16], clamp);
   const selectedRecording = recordingAsset(item);
   const showFallbackOnly = !hasImageSrc || imageBroken;
   const stageClass = [
     "imageStage",
     showFallbackOnly ? "imageStage--empty" : "",
     !showFallbackOnly && imageShape === "tall" ? "imageStage--tall" : "",
-    !showFallbackOnly && imageShape === "portrait" ? "imageStage--portrait" : "",
+    !showFallbackOnly && imageShape === "portrait"
+      ? "imageStage--portrait"
+      : "",
     !showFallbackOnly && imageShape === "landscape"
       ? "imageStage--landscape"
       : "",
@@ -759,7 +789,11 @@ const CaseScene: React.FC<{
       <div className="caseImageRegion">
         <div className={stageClass}>
           {selectedRecording ? (
-            <WebsiteRecording asset={selectedRecording} frame={frame} fallbackSrc={src || selectedRecording.poster} />
+            <WebsiteRecording
+              asset={selectedRecording}
+              frame={frame}
+              fallbackSrc={src || selectedRecording.poster}
+            />
           ) : !showFallbackOnly ? (
             <CaseImage
               key={src}
@@ -893,7 +927,10 @@ export const MyComponent: React.FC<WeeklyVideoProps> = (props) => {
               durationInFrames={segment.durationFrames}
             >
               {!continuous && themedVideo.introAudioSrc ? (
-                <Audio src={assetSrc(themedVideo.introAudioSrc)} volume={0.95} />
+                <Audio
+                  src={assetSrc(themedVideo.introAudioSrc)}
+                  volume={0.95}
+                />
               ) : null}
               <CoverScene video={themedVideo} portrait={portrait} />
             </Sequence>
@@ -928,7 +965,10 @@ export const MyComponent: React.FC<WeeklyVideoProps> = (props) => {
             durationInFrames={segment.durationFrames}
           >
             {!continuous && themedVideo.closingAudioSrc ? (
-              <Audio src={assetSrc(themedVideo.closingAudioSrc)} volume={0.95} />
+              <Audio
+                src={assetSrc(themedVideo.closingAudioSrc)}
+                volume={0.95}
+              />
             ) : null}
             <ClosingScene video={themedVideo} portrait={portrait} />
           </Sequence>

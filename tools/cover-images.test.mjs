@@ -91,3 +91,59 @@ locale: zh
     "https://cdn.example.com/one-body.png",
   ]);
 });
+
+test("poster themes preserve source text, highlight full monetary amounts and fit long titles", async () => {
+  const { build } = await import("esbuild");
+  const bundle = await build({
+    entryPoints: [path.join(root, "src/coverPoster.ts")],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+  });
+  const { posterThemeParts, posterThemeSize, posterThemeText } = await import(
+    `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`
+  );
+  assert.equal(
+    posterThemeText("预算管理，月入2万美元。"),
+    "预算管理\n月入2万美元",
+  );
+  assert.equal(
+    posterThemeText("“一个付费插件”：月入约3万美元！"),
+    "一个付费插件\n月入约3万美元",
+  );
+  assert.equal(
+    posterThemeText("Revenue: $30,000 and 1.5万美元!"),
+    "Revenue\n$30,000 and 1.5万美元",
+  );
+  assert.equal(
+    posterThemeText("增长10% 月入3～5万美元"),
+    "增长10% 月入3～5万美元",
+  );
+  for (const title of [
+    "一个付费插件，月入约 3 万美元",
+    "2个月达到 $30,000 MRR",
+    "月收入1.5万美元与年收入€100k",
+    "This independent product reached $30k in monthly revenue",
+  ]) {
+    const parts = posterThemeParts(title);
+    assert.equal(parts.map((part) => part.text).join(""), title);
+    assert.ok(parts.some((part) => part.money));
+    assert.ok(posterThemeSize(title, 1696, 290) >= 36);
+  }
+  assert.equal(
+    posterThemeParts("第169期，11个产品").some((part) => part.money),
+    false,
+  );
+  assert.equal(
+    posterThemeParts("月入约 3 万美元").find((part) => part.money).text,
+    "3 万美元",
+  );
+  assert.ok(
+    posterThemeSize(
+      "A very long complete English headline with product terminology and $30,000 monthly revenue",
+      968,
+      340,
+    ) < posterThemeSize("月入3万美元", 968, 340),
+  );
+});
