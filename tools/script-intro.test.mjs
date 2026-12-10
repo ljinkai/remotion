@@ -160,3 +160,30 @@ test("new CTA survives subtitle formatting without duplicate append or losing it
   assert.deepEqual(runtime.splitClosingSummaryAndCta(`${summary}\n${legacy}`), { summary, cta: legacy });
   assert.equal(isPlaceholderClosing(legacy), true);
 });
+
+test("edited closing CTA is synthesized verbatim without re-appending the default", async () => {
+  const { build } = await import("esbuild");
+  const result = await build({ entryPoints: ["src/narrationScript.ts"], bundle: true, write: false, format: "esm", platform: "node" });
+  const runtime = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
+  const closing = "只有付费曝光才计费。\n喜欢就收藏，明天见。";
+  const subtitle = runtime.applyNarrationScript({}, { intro: "开场", cases: [], closing, source: "manual" }).closingSubtitle;
+  assert.equal(subtitle, optimizeNarrationForSubtitles(closing));
+  assert.doesNotMatch(subtitle, /下期见/);
+});
+
+test("separately edited closing summary and CTA reach props for the closing layout", async () => {
+  const { build } = await import("esbuild");
+  const result = await build({ entryPoints: ["src/narrationScript.ts"], bundle: true, write: false, format: "esm", platform: "node" });
+  const runtime = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
+  const props = runtime.applyNarrationScript({}, {
+    intro: "开场",
+    cases: [],
+    closing: "微小痛点也能变现。\n动动发财小手点个赞。",
+    closingSummary: "微小痛点也能变现。",
+    closingCta: "动动发财小手点个赞。",
+    source: "manual",
+  });
+  assert.equal(props.closingSummary, "微小痛点也能变现。");
+  assert.equal(props.closingCta, "动动发财小手点个赞。");
+  assert.equal(runtime.applyNarrationScript({}, { intro: "开场", cases: [], closing: "总结", source: "ai" }).closingCta, undefined);
+});

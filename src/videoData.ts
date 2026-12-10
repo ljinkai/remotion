@@ -38,6 +38,9 @@ export type WeeklyVideoProps = {
   introSourceBody?: string;
   closingTitle: string;
   closingSubtitle: string;
+  /** Closing summary and CTA as edited separately; closingSubtitle is their join. */
+  closingSummary?: string;
+  closingCta?: string;
   /** Full closing Markdown body for 逐字稿 */
   closingSourceBody?: string;
   /** Video language — drives cover chrome + narration defaults */
@@ -280,6 +283,12 @@ export const normalizeVideoProps = (
       source.closingSubtitle,
       defaultVideoProps.closingSubtitle,
     ),
+    closingSummary:
+      typeof source.closingSummary === "string"
+        ? source.closingSummary.trim()
+        : undefined,
+    closingCta:
+      typeof source.closingCta === "string" ? source.closingCta.trim() : undefined,
     closingSourceBody:
       typeof source.closingSourceBody === "string"
         ? source.closingSourceBody.trim() || undefined

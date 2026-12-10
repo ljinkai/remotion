@@ -133,23 +133,23 @@ export const fitSubtitleSize = (text: string, portrait = false) => {
   const len = [...text.replace(/\n/g, "").trim()].length;
   if (portrait) {
     if (len <= 16) {
-      return 44;
+      return 52;
     }
     if (len <= 22) {
-      return 40;
+      return 48;
     }
-    return 38;
+    return 44;
   }
   if (len <= 28) {
-    return 52;
+    return 60;
   }
   if (len <= 48) {
-    return 46;
+    return 54;
   }
   if (len <= 72) {
-    return 42;
+    return 48;
   }
-  return 38;
+  return 44;
 };
 
 export const assetSrc = (src: string) => {
@@ -847,9 +847,12 @@ const ClosingScene: React.FC<{
 }> = ({ video, portrait = false }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const { summary, cta } = splitClosingSummaryAndCta(video.closingSubtitle);
-  const summaryText = summary || video.closingSubtitle;
-  const ctaText = cta || FIXED_CLOSING_NARRATION;
+  const edited = typeof video.closingCta === "string";
+  const { summary, cta } = edited
+    ? { summary: video.closingSummary ?? "", cta: video.closingCta ?? "" }
+    : splitClosingSummaryAndCta(video.closingSubtitle);
+  const summaryText = edited ? summary : summary || video.closingSubtitle;
+  const ctaText = edited ? cta : cta || FIXED_CLOSING_NARRATION;
   const closingSize = fitCoverTitleSize(summaryText, portrait);
 
   return (

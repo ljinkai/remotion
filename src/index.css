@@ -737,7 +737,7 @@ body {
 
 .sceneSubtitleRegion {
   flex: 0 0 auto;
-  min-height: 112px;
+  min-height: 128px;
   max-height: none;
   display: flex;
   align-items: center;
@@ -764,7 +764,7 @@ body {
   margin: 0;
   max-width: 1480px;
   color: var(--fg);
-  font-size: 52px;
+  font-size: 60px;
   font-weight: 900;
   line-height: 1.35;
   text-align: center;
@@ -792,7 +792,7 @@ body {
   bottom: 0;
   z-index: 12;
   flex: none;
-  min-height: 128px;
+  min-height: 144px;
   max-height: none;
   margin: 0 72px 48px;
   padding: 20px 44px;
@@ -802,7 +802,7 @@ body {
 }
 
 .coverSceneLayout .sceneSubtitleText {
-  font-size: 52px;
+  font-size: 60px;
   font-weight: 950;
   line-height: 1.35;
   color: #ffffff;

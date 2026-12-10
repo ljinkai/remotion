@@ -48,6 +48,9 @@ export type NarrationScript = {
   intro: string;
   cases: NarrationScriptCase[];
   closing: string;
+  /** Set once the closing summary or CTA is edited in its own field. */
+  closingSummary?: string;
+  closingCta?: string;
   source: "ai" | "manual" | "markdown";
 };
 
@@ -145,10 +148,11 @@ export const buildScriptFromProps = (
   };
 };
 
+/** Script closing is used verbatim; the fixed CTA is already in it when built. */
 export const applyNarrationScript = (
   props: WeeklyVideoProps,
   script: NarrationScript,
-  locale?: string | null,
+  _locale?: string | null,
 ): WeeklyVideoProps => {
   const video = normalizeVideoProps(props);
   const cases = video.cases.map((item, index) => {
@@ -165,7 +169,7 @@ export const applyNarrationScript = (
     };
   });
 
-  const closing = appendFixedClosingCta(script.closing, locale);
+  const closing = script.closing.trim();
 
   return {
     ...video,
@@ -173,7 +177,14 @@ export const applyNarrationScript = (
       optimizeNarrationForSubtitles(script.intro) ||
       script.intro.trim() ||
       video.introSubtitle,
-    closingSubtitle: optimizeNarrationForSubtitles(closing) || closing,
+    closingSubtitle:
+      optimizeNarrationForSubtitles(closing) || closing || video.closingSubtitle,
+    ...(typeof script.closingCta === "string"
+      ? {
+          closingSummary: String(script.closingSummary ?? "").trim(),
+          closingCta: script.closingCta.trim(),
+        }
+      : {}),
     cases,
   };
 };

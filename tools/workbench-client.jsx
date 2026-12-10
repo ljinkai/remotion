@@ -14,6 +14,7 @@ import {
 import {
   applyNarrationScript,
   scriptIsComplete,
+  splitClosingSummaryAndCta,
 } from "../src/narrationScript";
 import { optimizeNarrationForSubtitles } from "../src/subtitleLines";
 import { getDurationInFrames } from "../src/videoData";
@@ -574,6 +575,23 @@ function App() {
     setBeats(null);
   };
 
+  const closingParts = (value) => {
+    const split = splitClosingSummaryAndCta(value.closing, weeklyLocale);
+    return {
+      summary: value.closingSummary ?? split.summary,
+      cta: value.closingCta ?? split.cta,
+    };
+  };
+
+  const updateClosingPart = (patch) => {
+    const next = { ...closingParts(script), ...patch };
+    updateScriptField({
+      closingSummary: next.summary,
+      closingCta: next.cta,
+      closing: [next.summary.trim(), next.cta.trim()].filter(Boolean).join("\n"),
+    });
+  };
+
   const updateCaseNarration = (index, narration) => {
     setScript((prev) => {
       if (!prev) {
@@ -1037,11 +1055,20 @@ function App() {
                 </div>
               ))}
               <div className="scriptField">
-                <label>结尾</label>
+                <label>结尾 · 一句话总结</label>
                 <textarea
-                  value={script.closing}
+                  value={closingParts(script).summary}
                   onChange={(event) =>
-                    updateScriptField({ closing: event.target.value })
+                    updateClosingPart({ summary: event.target.value })
+                  }
+                />
+              </div>
+              <div className="scriptField">
+                <label>结尾 · 固定结束语（接在总结后一起合成语音）</label>
+                <textarea
+                  value={closingParts(script).cta}
+                  onChange={(event) =>
+                    updateClosingPart({ cta: event.target.value })
                   }
                 />
               </div>
