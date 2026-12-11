@@ -113,8 +113,98 @@ const appendFixedClosingCta = (closing, locale = "zh") => {
 const DEFAULT_BASE_URL =
   "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const DEFAULT_MODEL = "qwen-plus";
+const DEFAULT_RELAY_BASE_URL = "https://api.gptsapi.net/v1";
 
-export const getScriptLlmConfig = () => {
+const DEFAULT_RELAY_MODELS = [
+  { id: "gpt-4o", label: "GPT-4o" },
+  { id: "gpt-4.1", label: "GPT-4.1" },
+  { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5" },
+  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+];
+
+const normalizeRelayBaseUrl = (raw) => {
+  const cleaned = (raw?.trim() || DEFAULT_RELAY_BASE_URL).replace(/\/+$/, "");
+  if (/\/v\d+(?:beta)?$/i.test(cleaned)) {
+    return cleaned;
+  }
+  return `${cleaned}/v1`;
+};
+
+const configuredRelayModels = () => {
+  const raw = process.env.SCRIPT_RELAY_MODELS?.trim();
+  if (!raw) {
+    return DEFAULT_RELAY_MODELS;
+  }
+  const seen = new Set();
+  const list = [];
+  for (const entry of raw.split(/[\n,]+/)) {
+    const id = entry.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const known = DEFAULT_RELAY_MODELS.find((item) => item.id === id);
+    list.push({ id, label: known?.label || id });
+  }
+  return list.length > 0 ? list : DEFAULT_RELAY_MODELS;
+};
+
+export const listScriptModels = () => {
+  const defaultModel = process.env.SCRIPT_LLM_MODEL?.trim() || DEFAULT_MODEL;
+  const qwenConfigured = Boolean(
+    process.env.SCRIPT_LLM_API_KEY?.trim() || process.env.QWEN_API_KEY?.trim(),
+  );
+  const relayConfigured = Boolean(process.env.SCRIPT_RELAY_API_KEY?.trim());
+  const relayBaseUrl = normalizeRelayBaseUrl(process.env.SCRIPT_RELAY_BASE_URL);
+
+  const models = [
+    {
+      id: defaultModel,
+      label: `${defaultModel}（千问默认）`,
+      provider: "qwen",
+      configured: qwenConfigured,
+    },
+    ...configuredRelayModels()
+      .filter((item) => item.id !== defaultModel)
+      .map((item) => ({
+        id: item.id,
+        label: `${item.label}（中转）`,
+        provider: "relay",
+        configured: relayConfigured,
+      })),
+  ];
+
+  return {
+    defaultModel,
+    relayBaseUrl,
+    relayConfigured,
+    qwenConfigured,
+    models,
+  };
+};
+
+export const getScriptLlmConfig = (requestedModel = "") => {
+  const defaultModel = process.env.SCRIPT_LLM_MODEL?.trim() || DEFAULT_MODEL;
+  const targetModel = String(requestedModel || "").trim() || defaultModel;
+  const relayIds = new Set(configuredRelayModels().map((item) => item.id));
+  const useRelay =
+    targetModel !== defaultModel &&
+    (relayIds.has(targetModel) || !/^qwen/i.test(targetModel));
+
+  if (useRelay) {
+    const apiKey = process.env.SCRIPT_RELAY_API_KEY?.trim() || "";
+    if (!apiKey) {
+      throw new Error(
+        `缺少 SCRIPT_RELAY_API_KEY（第三方中转 API Key，用于调用 ${targetModel}）`,
+      );
+    }
+    return {
+      apiKey,
+      baseUrl: normalizeRelayBaseUrl(process.env.SCRIPT_RELAY_BASE_URL),
+      model: targetModel,
+      provider: "relay",
+    };
+  }
+
   const apiKey =
     process.env.SCRIPT_LLM_API_KEY?.trim() ||
     process.env.QWEN_API_KEY?.trim() ||
@@ -127,8 +217,7 @@ export const getScriptLlmConfig = () => {
   const baseUrl = (
     process.env.SCRIPT_LLM_BASE_URL?.trim() || DEFAULT_BASE_URL
   ).replace(/\/$/, "");
-  const model = process.env.SCRIPT_LLM_MODEL?.trim() || DEFAULT_MODEL;
-  return { apiKey, baseUrl, model };
+  return { apiKey, baseUrl, model: targetModel, provider: "qwen" };
 };
 
 const stripCodeFence = (text) => {
@@ -369,31 +458,32 @@ const callChatCompletions = async (
   });
 
   const bodyText = await response.text();
+  const providerLabel = model || "LLM";
   let body;
   try {
     body = JSON.parse(bodyText);
   } catch {
     throw new Error(
-      `千问接口返回非 JSON（HTTP ${response.status}）：${bodyText.slice(0, 400)}`,
+      `${providerLabel} 接口返回非 JSON（HTTP ${response.status}）：${bodyText.slice(0, 400)}`,
     );
   }
 
   if (!response.ok) {
     const message =
       body?.error?.message || body?.message || bodyText.slice(0, 400);
-    throw new Error(`千问接口失败（HTTP ${response.status}）：${message}`);
+    throw new Error(`${providerLabel} 接口失败（HTTP ${response.status}）：${message}`);
   }
 
   const content = body?.choices?.[0]?.message?.content;
   if (!content || typeof content !== "string") {
-    throw new Error("千问接口未返回 message.content");
+    throw new Error(`${providerLabel} 接口未返回 message.content`);
   }
 
   return content;
 };
 
 export const generateNarrationScript = async (props, options = {}) => {
-  const config = getScriptLlmConfig();
+  const config = getScriptLlmConfig(options.model);
   const locale = normalizeLocale(options.locale);
   let enriched = props;
 
@@ -439,7 +529,10 @@ export const generateNarrationScript = async (props, options = {}) => {
         retryFeedback,
       );
       const payload = extractJsonObject(content);
-      return normalizeScriptPayload(payload, enriched, locale);
+      return {
+        ...normalizeScriptPayload(payload, enriched, locale),
+        model: config.model,
+      };
     } catch (error) {
       lastError = error;
       retryFeedback = error instanceof Error ? error.message : String(error);

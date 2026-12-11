@@ -18,6 +18,9 @@ export function WorkbenchToolbar({
   voices,
   voicesSource,
   onSelectVoice,
+  scriptModel,
+  scriptModels,
+  onSelectScriptModel,
   previewingVoice,
   onPreviewVoice,
   busy,
@@ -86,6 +89,27 @@ export function WorkbenchToolbar({
         <span className="meta" style={{ marginTop: 0 }}>
           {activeTemplate.label}
         </span>
+      </div>
+
+      <div className="toolbarGroup">
+        <span>模型</span>
+        <select
+          className="voiceSelect"
+          value={scriptModel}
+          onChange={(event) => onSelectScriptModel(event.target.value)}
+          disabled={busy}
+          title="选择生成逐字稿的 LLM 模型（支持千问及第三方中转）"
+        >
+          {(scriptModels.length > 0
+            ? scriptModels
+            : [{ id: scriptModel || "qwen-plus", label: scriptModel || "qwen-plus", configured: true }]
+          ).map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+              {item.configured === false ? " · 未配置Key" : ""}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="toolbarGroup">

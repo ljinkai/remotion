@@ -57,6 +57,9 @@ async function worker() {
 
 async function main() {
   const { default: dotenv } = await import("dotenv");
+  dotenv.config({
+    path: fileURLToPath(new URL("../.env.local", import.meta.url)),
+  });
   dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
   // An explicitly configured remote/container worker keeps its existing mode.
   if (process.env.WEBSITE_RECORDING_RUNNER_URL) {

@@ -13,6 +13,7 @@ export const loadInitialWorkbenchPrefs = () => ({
   savedTemplate: resolveTemplateId(localStorage.getItem("remotion-template")),
   savedAspect: resolveAspect(localStorage.getItem("remotion-aspect")),
   savedVoice: localStorage.getItem("remotion-voice") || "zh-CN-XiaochenNeural",
+  savedScriptModel: localStorage.getItem("remotion-script-model") || "",
   savedWeeklyLocale:
     localStorage.getItem("remotion-weekly-locale") === "en" ? "en" : "zh",
 });

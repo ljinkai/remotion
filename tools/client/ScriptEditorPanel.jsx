@@ -65,7 +65,7 @@ export function ScriptEditorPanel({
         逐字稿
         <span className="meta">
           {" "}
-          · {script.source} · 预计总口播 {formatDuration(totalSeconds)}
+          · {script.model ? `${script.source} (${script.model})` : script.source} · 预计总口播 {formatDuration(totalSeconds)}
         </span>
       </h3>
       <div className="scriptField">

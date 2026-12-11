@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { optimizeNarrationForSubtitles } from "./subtitle-lines.mjs";
 import {
+  getScriptLlmConfig,
   isPlaceholderClosing,
   generateNarrationScript,
+  listScriptModels,
   scriptClosingInput,
 } from "./script-llm.mjs";
 
@@ -186,4 +188,68 @@ test("separately edited closing summary and CTA reach props for the closing layo
   assert.equal(props.closingSummary, "微小痛点也能变现。");
   assert.equal(props.closingCta, "动动发财小手点个赞。");
   assert.equal(runtime.applyNarrationScript({}, { intro: "开场", cases: [], closing: "总结", source: "ai" }).closingCta, undefined);
+});
+
+test("multi-model relay routes non-Qwen models through gptsapi base URL with relay API key", async () => {
+  const prevRelayKey = process.env.SCRIPT_RELAY_API_KEY;
+  const prevRelayBase = process.env.SCRIPT_RELAY_BASE_URL;
+  const prevRelayModels = process.env.SCRIPT_RELAY_MODELS;
+  const prevQwenKey = process.env.SCRIPT_LLM_API_KEY;
+  try {
+    delete process.env.SCRIPT_RELAY_API_KEY;
+    process.env.SCRIPT_LLM_API_KEY = "qwen-test-key";
+    process.env.SCRIPT_RELAY_BASE_URL = "https://api.gptsapi.net";
+    delete process.env.SCRIPT_RELAY_MODELS;
+
+    const catalogUnconfigured = listScriptModels();
+    assert.equal(catalogUnconfigured.qwenConfigured, true);
+    assert.equal(catalogUnconfigured.relayConfigured, false);
+    assert.ok(catalogUnconfigured.models.some((m) => m.id === "gpt-4o" && m.provider === "relay" && !m.configured));
+    assert.throws(() => getScriptLlmConfig("gpt-4o"), /SCRIPT_RELAY_API_KEY/);
+
+    process.env.SCRIPT_RELAY_API_KEY = "sk-relay-test";
+    const cfg = getScriptLlmConfig("claude-sonnet-4-5");
+    assert.equal(cfg.provider, "relay");
+    assert.equal(cfg.baseUrl, "https://api.gptsapi.net/v1");
+    assert.equal(cfg.apiKey, "sk-relay-test");
+    assert.equal(cfg.model, "claude-sonnet-4-5");
+
+    const qwenCfg = getScriptLlmConfig("qwen-plus");
+    assert.equal(qwenCfg.provider, "qwen");
+    assert.equal(qwenCfg.apiKey, "qwen-test-key");
+
+    const originalFetch = globalThis.fetch;
+    let calledUrl = "";
+    let calledAuth = "";
+    let calledModel = "";
+    globalThis.fetch = async (url, options) => {
+      calledUrl = String(url);
+      calledAuth = options.headers.authorization;
+      calledModel = JSON.parse(options.body).model;
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify(payload("创作者首周入账92美元")) } }],
+        }),
+        { status: 200 },
+      );
+    };
+    try {
+      const script = await generateNarrationScript(props, { model: "gpt-4o" });
+      assert.equal(calledUrl, "https://api.gptsapi.net/v1/chat/completions");
+      assert.equal(calledAuth, "Bearer sk-relay-test");
+      assert.equal(calledModel, "gpt-4o");
+      assert.equal(script.model, "gpt-4o");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  } finally {
+    if (prevRelayKey === undefined) delete process.env.SCRIPT_RELAY_API_KEY;
+    else process.env.SCRIPT_RELAY_API_KEY = prevRelayKey;
+    if (prevRelayBase === undefined) delete process.env.SCRIPT_RELAY_BASE_URL;
+    else process.env.SCRIPT_RELAY_BASE_URL = prevRelayBase;
+    if (prevRelayModels === undefined) delete process.env.SCRIPT_RELAY_MODELS;
+    else process.env.SCRIPT_RELAY_MODELS = prevRelayModels;
+    if (prevQwenKey === undefined) delete process.env.SCRIPT_LLM_API_KEY;
+    else process.env.SCRIPT_LLM_API_KEY = prevQwenKey;
+  }
 });

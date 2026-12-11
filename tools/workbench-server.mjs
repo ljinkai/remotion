@@ -15,6 +15,7 @@ import { handleWeeklyRoutes } from "./server/routes-weekly.mjs";
 import { handleV1Routes } from "./server/routes-v1.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+dotenv.config({ path: path.join(root, ".env.local") });
 dotenv.config({ path: path.join(root, ".env") });
 const outDir = path.join(root, "out");
 const tmpDir = path.join(root, ".workbench");

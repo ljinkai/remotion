@@ -2,7 +2,10 @@ import { createReadStream } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { synthesizeVideoProps } from "../synthesize-props.mjs";
-import { generateNarrationScript } from "../script-llm.mjs";
+import {
+  generateNarrationScript,
+  listScriptModels,
+} from "../script-llm.mjs";
 import { getAzureSpeechConfig, synthesizeScene } from "../azure-tts.mjs";
 import {
   defaultVoiceForLocale,
@@ -163,6 +166,11 @@ export const handleWeeklyRoutes = async (
     return true;
   }
 
+  if (req.method === "GET" && pathname === "/api/script-models") {
+    sendJson(res, 200, listScriptModels());
+    return true;
+  }
+
   if (req.method === "POST" && pathname === "/api/script") {
     const body = await readJson(req);
     if (!body.props || typeof body.props !== "object") {
@@ -174,12 +182,17 @@ export const handleWeeklyRoutes = async (
       return true;
     }
     const locale = body.locale === "en" ? "en" : "zh";
+    const model =
+      typeof body.model === "string" && body.model.trim()
+        ? body.model.trim()
+        : undefined;
     const script = await generateNarrationScript(body.props, {
       markdown: body.markdown,
       root,
       locale,
+      model,
     });
-    sendJson(res, 200, { script, locale });
+    sendJson(res, 200, { script, locale, model: script.model });
     return true;
   }
 

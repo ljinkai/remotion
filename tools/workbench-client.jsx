@@ -51,6 +51,7 @@ const {
   savedTemplate,
   savedAspect,
   savedVoice,
+  savedScriptModel,
   savedWeeklyLocale,
 } = loadInitialWorkbenchPrefs();
 
@@ -64,6 +65,8 @@ function App() {
   const [voiceId, setVoiceId] = useState(savedVoice);
   const [voices, setVoices] = useState([]);
   const [voicesSource, setVoicesSource] = useState("");
+  const [scriptModel, setScriptModel] = useState(savedScriptModel);
+  const [scriptModels, setScriptModels] = useState([]);
   const [previewingVoice, setPreviewingVoice] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [synthesizing, setSynthesizing] = useState(false);
@@ -312,6 +315,31 @@ function App() {
     localStorage.setItem("remotion-voice", next);
     setSynthesizedProps(null);
   };
+
+  const selectScriptModel = (id) => {
+    const next = String(id || "").trim();
+    setScriptModel(next);
+    localStorage.setItem("remotion-script-model", next);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/script-models")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => {
+        if (cancelled || !body) return;
+        const list = Array.isArray(body.models) ? body.models : [];
+        setScriptModels(list);
+        const currentOk = list.some((item) => item.id === scriptModel);
+        if (!currentOk && body.defaultModel) {
+          setScriptModel(body.defaultModel);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -586,6 +614,7 @@ function App() {
           props: parsedProps,
           markdown,
           locale: weeklyLocale,
+          model: scriptModel || undefined,
         }),
       });
       const body = await response.json();
@@ -596,10 +625,11 @@ function App() {
       setSynthesizedProps(null);
       setBeats(null);
       setEditorTab("script");
+      const usedModel = body.model || scriptModel || "默认模型";
       setStatus(
         weeklyLocale === "en"
-          ? "English narration script ready — edit then synthesize"
-          : "千问逐字稿已生成（已按字幕行拆分），可编辑后再合成",
+          ? `English narration script ready (${usedModel}) — edit then synthesize`
+          : `${usedModel} 逐字稿已生成（已按字幕行拆分），可编辑后再合成`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -880,6 +910,9 @@ function App() {
           voices={voices}
           voicesSource={voicesSource}
           onSelectVoice={selectVoice}
+          scriptModel={scriptModel}
+          scriptModels={scriptModels}
+          onSelectScriptModel={selectScriptModel}
           previewingVoice={previewingVoice}
           onPreviewVoice={previewVoice}
           busy={busy}
