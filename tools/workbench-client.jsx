@@ -1,11 +1,14 @@
 import { recordingFingerprint } from "./recording-client-state.mjs";
-import { WebsiteRecordingPanel } from "./website-recording-panel";
 import { Player } from "@remotion/player";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MyComponent } from "../src/Composition";
 import { HostExplainer } from "../src/host-explainer/HostFromBeats";
-import { hostDurationInFrames, sampleHostProps, enSampleHostProps } from "../src/host-explainer/hostTypes";
+import {
+  hostDurationInFrames,
+  sampleHostProps,
+  enSampleHostProps,
+} from "../src/host-explainer/hostTypes";
 import {
   parseMarkdownToVideo,
   sampleMarkdown,
@@ -16,17 +19,9 @@ import {
   scriptIsComplete,
   splitClosingSummaryAndCta,
 } from "../src/narrationScript";
-import { optimizeNarrationForSubtitles } from "../src/subtitleLines";
 import { getDurationInFrames } from "../src/videoData";
-import {
-  VIDEO_TEMPLATES,
-  resolveTemplateId,
-} from "../src/videoTemplates";
-import {
-  VIDEO_FORMATS,
-  getVideoFormat,
-  resolveAspect,
-} from "../src/videoFormats";
+import { VIDEO_TEMPLATES, resolveTemplateId } from "../src/videoTemplates";
+import { getVideoFormat, resolveAspect } from "../src/videoFormats";
 import { buildXhsPublishCopy } from "../src/xhsCopy";
 import { CueTimelinePanel } from "./cue-timeline-panel";
 import {
@@ -35,116 +30,29 @@ import {
   restoreHostBeats,
   hostWorkflowState,
 } from "./workbench-host.mjs";
+import {
+  clearWorkbenchMediaCache,
+  formatScriptForEditor,
+  loadCachedScript,
+  loadCachedSynth,
+  loadInitialWorkbenchPrefs,
+  persistScriptCache,
+  persistSynthCache,
+  readJsonStorage,
+  writeJsonStorage,
+} from "./client/workbench-storage.mjs";
+import { WeeklyPicker } from "./client/WeeklyPicker";
+import { XhsCopyPanel } from "./client/XhsCopyPanel";
+import { ScriptEditorPanel } from "./client/ScriptEditorPanel";
+import { WorkbenchToolbar } from "./client/WorkbenchToolbar";
 
-const savedMarkdown =
-  localStorage.getItem("remotion-markdown") || sampleMarkdown;
-const savedTemplate = resolveTemplateId(
-  localStorage.getItem("remotion-template"),
-);
-const savedAspect = resolveAspect(localStorage.getItem("remotion-aspect"));
-const savedVoice =
-  localStorage.getItem("remotion-voice") || "zh-CN-XiaochenNeural";
-const savedWeeklyLocale =
-  localStorage.getItem("remotion-weekly-locale") === "en" ? "en" : "zh";
-
-const SCRIPT_CACHE_KEY = "remotion-script-cache-v1";
-const SYNTH_CACHE_KEY = "remotion-synth-cache-v1";
-
-const contentFingerprint = (markdown, locale) => {
-  const text = `${String(locale || "zh")}\n${String(markdown || "")}`;
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${locale || "zh"}:${(hash >>> 0).toString(36)}:${text.length}`;
-};
-
-const readJsonStorage = (key) => {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) {
-      return null;
-    }
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-};
-
-const writeJsonStorage = (key, value) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Quota / private mode — ignore
-  }
-};
-
-const loadCachedScript = (markdown, locale) => {
-  const cached = readJsonStorage(SCRIPT_CACHE_KEY);
-  if (!cached || cached.fp !== contentFingerprint(markdown, locale)) {
-    return null;
-  }
-  if (!scriptIsComplete(cached.script)) {
-    return null;
-  }
-  return cached.script;
-};
-
-const loadCachedSynth = (markdown, locale, voice, script) => {
-  const cached = readJsonStorage(SYNTH_CACHE_KEY);
-  if (!cached || cached.fp !== contentFingerprint(markdown, locale)) {
-    return null;
-  }
-  if (cached.voice !== String(voice || "").trim()) {
-    return null;
-  }
-  if (!cached.props || cached.props.useSynthesizedTimeline !== true) {
-    return null;
-  }
-  // Script changed after synth → stale
-  if (script && cached.scriptFp) {
-    const scriptFp = contentFingerprint(JSON.stringify(script), locale);
-    if (cached.scriptFp !== scriptFp) {
-      return null;
-    }
-  }
-  return cached.props;
-};
-
-const persistScriptCache = (markdown, locale, script) => {
-  if (!scriptIsComplete(script)) {
-    localStorage.removeItem(SCRIPT_CACHE_KEY);
-    return;
-  }
-  writeJsonStorage(SCRIPT_CACHE_KEY, {
-    fp: contentFingerprint(markdown, locale),
-    script,
-    savedAt: Date.now(),
-  });
-};
-
-const persistSynthCache = (markdown, locale, voice, script, props) => {
-  if (!props || props.useSynthesizedTimeline !== true) {
-    localStorage.removeItem(SYNTH_CACHE_KEY);
-    return;
-  }
-  writeJsonStorage(SYNTH_CACHE_KEY, {
-    fp: contentFingerprint(markdown, locale),
-    scriptFp: script
-      ? contentFingerprint(JSON.stringify(script), locale)
-      : "",
-    voice: String(voice || "").trim(),
-    props,
-    savedAt: Date.now(),
-  });
-};
-
-const clearWorkbenchMediaCache = () => {
-  localStorage.removeItem(SCRIPT_CACHE_KEY);
-  localStorage.removeItem(SYNTH_CACHE_KEY);
-  localStorage.removeItem(HOST_BEATS_CACHE_KEY);
-};
+const {
+  savedMarkdown,
+  savedTemplate,
+  savedAspect,
+  savedVoice,
+  savedWeeklyLocale,
+} = loadInitialWorkbenchPrefs();
 
 function App() {
   const playerRef = useRef(null);
@@ -161,10 +69,16 @@ function App() {
   const [synthesizing, setSynthesizing] = useState(false);
   const [scripting, setScripting] = useState(false);
   const [planning, setPlanning] = useState(false);
-  const [beats, setBeats] = useState(() => restoreHostBeats(
-    readJsonStorage(HOST_BEATS_CACHE_KEY),
-    hostBeatsContentKey(savedMarkdown, savedWeeklyLocale, loadCachedScript(savedMarkdown, savedWeeklyLocale)),
-  ));
+  const [beats, setBeats] = useState(() =>
+    restoreHostBeats(
+      readJsonStorage(HOST_BEATS_CACHE_KEY),
+      hostBeatsContentKey(
+        savedMarkdown,
+        savedWeeklyLocale,
+        loadCachedScript(savedMarkdown, savedWeeklyLocale),
+      ),
+    ),
+  );
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [script, setScript] = useState(() =>
@@ -188,13 +102,22 @@ function App() {
   const [hostEvidence, setHostEvidence] = useState([]);
   const [recordingRows, setRecordingRows] = useState([]);
   const updateRecordingRows = useCallback((rows) => setRecordingRows(rows), []);
+
   useEffect(() => {
     let cancelled = false;
     fetch("/api/host-evidence")
-      .then((response) => response.ok ? response.json() : { profiles: [] })
-      .then((body) => { if (!cancelled) setHostEvidence(Array.isArray(body.profiles) ? body.profiles : []); })
-      .catch(() => { /* Original-image preview remains available without reviewed metadata. */ });
-    return () => { cancelled = true; };
+      .then((response) => (response.ok ? response.json() : { profiles: [] }))
+      .then((body) => {
+        if (!cancelled) {
+          setHostEvidence(Array.isArray(body.profiles) ? body.profiles : []);
+        }
+      })
+      .catch(() => {
+        /* Original-image preview remains available without reviewed metadata. */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const parsedProps = useMemo(
@@ -223,10 +146,31 @@ function App() {
                   : String(item.image || "").trim()
                     ? [item.image]
                     : [];
-          const recording = recordingRows.find((row) => row.identity && row.sourceRevision && row.caseId && row.issueId === `${weeklyLocale}:${parsedProps.issueNumber}` && (!source.caseId || row.caseId === source.caseId) && row.identity === recordingFingerprint([source.title, source.sourceIdentity || source.sourceBody || "", source.productUrl || ""]));
+          const recording = recordingRows.find(
+            (row) =>
+              row.identity &&
+              row.sourceRevision &&
+              row.caseId &&
+              row.issueId === `${weeklyLocale}:${parsedProps.issueNumber}` &&
+              (!source.caseId || row.caseId === source.caseId) &&
+              row.identity ===
+                recordingFingerprint([
+                  source.title,
+                  source.sourceIdentity || source.sourceBody || "",
+                  source.productUrl || "",
+                ]),
+          );
           return {
             ...item,
-            ...(recording ? { caseId: recording.caseId, sourceRevision: recording.sourceRevision, productUrl: recording.productUrl, visualMode: recording.visualMode, recording: recording.selectedRecording || undefined } : { visualMode: "screenshot", recording: undefined }),
+            ...(recording
+              ? {
+                  caseId: recording.caseId,
+                  sourceRevision: recording.sourceRevision,
+                  productUrl: recording.productUrl,
+                  visualMode: recording.visualMode,
+                  recording: recording.selectedRecording || undefined,
+                }
+              : { visualMode: "screenshot", recording: undefined }),
             image: images[0] || item.image || "",
             images,
           };
@@ -250,14 +194,16 @@ function App() {
     weeklyLocale,
   ]);
   const hostWorkflow = useMemo(
-    () => hostWorkflowState(props, beats, props.locale === "en" ? enSampleHostProps : sampleHostProps),
+    () =>
+      hostWorkflowState(
+        props,
+        beats,
+        props.locale === "en" ? enSampleHostProps : sampleHostProps,
+      ),
     [props, beats],
   );
   const previewProps = useMemo(
-    () =>
-      templateId === "host"
-        ? hostWorkflow.previewProps
-        : props,
+    () => (templateId === "host" ? hostWorkflow.previewProps : props),
     [props, templateId, hostWorkflow],
   );
   const durationInFrames = useMemo(
@@ -575,20 +521,19 @@ function App() {
     setBeats(null);
   };
 
-  const closingParts = (value) => {
-    const split = splitClosingSummaryAndCta(value.closing, weeklyLocale);
-    return {
-      summary: value.closingSummary ?? split.summary,
-      cta: value.closingCta ?? split.cta,
-    };
-  };
-
   const updateClosingPart = (patch) => {
-    const next = { ...closingParts(script), ...patch };
+    const split = splitClosingSummaryAndCta(script.closing, weeklyLocale);
+    const next = {
+      summary: script.closingSummary ?? split.summary,
+      cta: script.closingCta ?? split.cta,
+      ...patch,
+    };
     updateScriptField({
       closingSummary: next.summary,
       closingCta: next.cta,
-      closing: [next.summary.trim(), next.cta.trim()].filter(Boolean).join("\n"),
+      closing: [next.summary.trim(), next.cta.trim()]
+        .filter(Boolean)
+        .join("\n"),
     });
   };
 
@@ -609,26 +554,6 @@ function App() {
     setBeats(null);
   };
 
-  const formatScript = (raw) => {
-    if (!raw || typeof raw !== "object") {
-      return raw;
-    }
-    const text = (value) =>
-      optimizeNarrationForSubtitles(String(value ?? "")) ||
-      String(value ?? "").trim();
-    return {
-      ...raw,
-      intro: text(raw.intro),
-      closing: text(raw.closing),
-      cases: Array.isArray(raw.cases)
-        ? raw.cases.map((item) => ({
-            ...item,
-            narration: text(item.narration),
-          }))
-        : [],
-    };
-  };
-
   const generateScript = async () => {
     setScripting(true);
     setError("");
@@ -642,7 +567,7 @@ function App() {
         locale: weeklyLocale,
       });
       if (fromMarkdown) {
-        setScript(formatScript(fromMarkdown));
+        setScript(formatScriptForEditor(fromMarkdown));
         setSynthesizedProps(null);
         setBeats(null);
         setEditorTab("script");
@@ -667,7 +592,7 @@ function App() {
       if (!response.ok) {
         throw new Error(body.error || "生成逐字稿失败");
       }
-      setScript(formatScript(body.script));
+      setScript(formatScriptForEditor(body.script));
       setSynthesizedProps(null);
       setBeats(null);
       setEditorTab("script");
@@ -692,10 +617,7 @@ function App() {
       const response = await fetch("/api/beats", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          props,
-          script,
-        }),
+        body: JSON.stringify({ props, script }),
       });
       const body = await response.json();
       if (!response.ok) {
@@ -704,7 +626,9 @@ function App() {
       setBeats(body.beats);
       setCurrentFrame(0);
       playerRef.current?.seekTo(0);
-      setStatus(`已生成 ${body.beats.length} 条分镜，数字人主持人已应用，可播放预览或生成 MP4`);
+      setStatus(
+        `已生成 ${body.beats.length} 条分镜，数字人主持人已应用，可播放预览或生成 MP4`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setStatus("");
@@ -793,7 +717,9 @@ function App() {
 
   const renderVideo = async () => {
     if (templateId === "host" && !hostWorkflow.canRender) {
-      setError("当前展示数字人效果示例，请先生成逐字稿和分镜，再生成你的 MP4");
+      setError(
+        "当前展示数字人效果示例，请先生成逐字稿和分镜，再生成你的 MP4",
+      );
       return;
     }
     setRendering(true);
@@ -838,7 +764,10 @@ function App() {
         <div className="brand">
           <div>
             <h1>Markdown 视频工作台</h1>
-            <p className="meta">千问逐字稿 · Azure Speech · <a href="/knowledge">知识讲解（横屏） →</a></p>
+            <p className="meta">
+              千问逐字稿 · Azure Speech ·{" "}
+              <a href="/knowledge">知识讲解（横屏） →</a>
+            </p>
           </div>
           <input
             ref={markdownFileRef}
@@ -847,59 +776,24 @@ function App() {
             hidden
             onChange={(event) => loadFile(event.target.files?.[0])}
           />
-          <button className="secondary" type="button" onClick={openMarkdownFile}>
+          <button
+            className="secondary"
+            type="button"
+            onClick={openMarkdownFile}
+          >
             导入 MD
           </button>
         </div>
 
-        <div className="weeklyPicker">
-          <div className="weeklyPickerHead">
-            <strong>语言 / 最近周刊</strong>
-            <div className="seg">
-              <button
-                type="button"
-                className={weeklyLocale === "zh" ? "active" : ""}
-                disabled={busy}
-                onClick={() => selectWeeklyLocale("zh")}
-              >
-                中文
-              </button>
-              <button
-                type="button"
-                className={weeklyLocale === "en" ? "active" : ""}
-                disabled={busy}
-                onClick={() => selectWeeklyLocale("en")}
-              >
-                EN
-              </button>
-            </div>
-          </div>
-          {weeklyLoading ? (
-            <p className="weeklyEmpty">加载期号中…</p>
-          ) : weeklyIssues.length === 0 ? (
-            <p className="weeklyEmpty">暂无可用期号（检查本地目录或 GitHub）</p>
-          ) : (
-            <div className="weeklyList">
-              {weeklyIssues.map((item) => (
-                <div className="weeklyRow" key={`${weeklyLocale}-${item.issue}`}>
-                  <span className="issueNo">#{item.issue}</span>
-                  <span className="issueTitle" title={item.title}>
-                    {item.title}
-                  </span>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => fillWeeklyIssue(item.issue)}
-                  >
-                    {weeklyFilling === item.issue ? "拉取中" : "填充"}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
+        <WeeklyPicker
+          weeklyLocale={weeklyLocale}
+          weeklyLoading={weeklyLoading}
+          weeklyIssues={weeklyIssues}
+          weeklyFilling={weeklyFilling}
+          busy={busy}
+          onSelectLocale={selectWeeklyLocale}
+          onFillIssue={fillWeeklyIssue}
+        />
 
         <div className="editorTabs" role="tablist">
           <button
@@ -939,147 +833,20 @@ function App() {
               onChange={(event) => updateMarkdown(event.target.value)}
             />
           ) : editorTab === "xhs" ? (
-            <section className="scriptPanel">
-              <h3>
-                小红书发布文案
-                <span className="meta"> · 可编辑后一键复制</span>
-              </h3>
-              <p className="scriptEmpty" style={{ marginBottom: 12 }}>
-                不用接口：复制后到小红书 App 粘贴即可。建议先切「竖屏」再生成
-                MP4。
-              </p>
-              <div className="scriptField">
-                <label>标题</label>
-                <textarea
-                  rows={2}
-                  value={xhsView.title}
-                  onChange={(event) =>
-                    setXhsDraft({ ...xhsView, title: event.target.value })
-                  }
-                />
-                <div className="copyRow">
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => copyText("标题", xhsView.title)}
-                  >
-                    复制标题
-                  </button>
-                </div>
-              </div>
-              <div className="scriptField">
-                <label>正文</label>
-                <textarea
-                  rows={10}
-                  value={xhsView.body}
-                  onChange={(event) =>
-                    setXhsDraft({ ...xhsView, body: event.target.value })
-                  }
-                />
-                <div className="copyRow">
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => copyText("正文", xhsView.body)}
-                  >
-                    复制正文
-                  </button>
-                </div>
-              </div>
-              <div className="scriptField">
-                <label>话题标签</label>
-                <textarea
-                  rows={3}
-                  value={xhsView.tags}
-                  onChange={(event) =>
-                    setXhsDraft({ ...xhsView, tags: event.target.value })
-                  }
-                />
-                <div className="copyRow">
-                  <button
-                    className="secondary"
-                    type="button"
-                    onClick={() => copyText("话题", xhsView.tags)}
-                  >
-                    复制话题
-                  </button>
-                </div>
-              </div>
-              <div className="copyRow" style={{ marginTop: 4 }}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(
-                      "全文",
-                      `${xhsView.title}\n\n${xhsView.body}\n\n${xhsView.tags}`,
-                    )
-                  }
-                >
-                  一键复制全文
-                </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  onClick={() => setXhsDraft(null)}
-                >
-                  重置为自动文案
-                </button>
-              </div>
-            </section>
-          ) : script ? (
-            <section className="scriptPanel">
-              <h3>
-                逐字稿
-                <span className="meta"> · {script.source}</span>
-              </h3>
-              <div className="scriptField">
-                <label>封面 / 导语</label>
-                <textarea
-                  value={script.intro}
-                  onChange={(event) =>
-                    updateScriptField({ intro: event.target.value })
-                  }
-                />
-              </div>
-              {script.cases.map((item) => (
-                <div className="scriptField" key={item.index}>
-                  <label>
-                    精选 {item.index} · {item.title}
-                  </label>
-                  <textarea
-                    value={item.narration}
-                    onChange={(event) =>
-                      updateCaseNarration(item.index, event.target.value)
-                    }
-                  />
-                </div>
-              ))}
-              <div className="scriptField">
-                <label>结尾 · 一句话总结</label>
-                <textarea
-                  value={closingParts(script).summary}
-                  onChange={(event) =>
-                    updateClosingPart({ summary: event.target.value })
-                  }
-                />
-              </div>
-              <div className="scriptField">
-                <label>结尾 · 固定结束语（接在总结后一起合成语音）</label>
-                <textarea
-                  value={closingParts(script).cta}
-                  onChange={(event) =>
-                    updateClosingPart({ cta: event.target.value })
-                  }
-                />
-              </div>
-            </section>
+            <XhsCopyPanel
+              xhsView={xhsView}
+              onChange={setXhsDraft}
+              onCopy={copyText}
+              onReset={() => setXhsDraft(null)}
+            />
           ) : (
-            <section className="scriptPanel">
-              <p className="scriptEmpty">
-                还没有逐字稿。点右侧工具栏「生成逐字稿」，或先在 Markdown
-                里写好旁白后再生成。
-              </p>
-            </section>
+            <ScriptEditorPanel
+              script={script}
+              weeklyLocale={weeklyLocale}
+              onUpdateField={updateScriptField}
+              onUpdateCaseNarration={updateCaseNarration}
+              onUpdateClosingPart={updateClosingPart}
+            />
           )}
         </div>
 
@@ -1098,129 +865,47 @@ function App() {
       </section>
 
       <section className="workspace">
-        <div className="toolbar">
-        <WebsiteRecordingPanel key={`${weeklyLocale}:${parsedProps.issueNumber}`} cases={parsedProps.cases} issueId={`${weeklyLocale}:${parsedProps.issueNumber}`} onChange={updateRecordingRows} />
-          <div className="toolbarGroup">
-            <span>画幅</span>
-            <div className="seg">
-              {VIDEO_FORMATS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={aspect === item.id ? "active" : ""}
-                  onClick={() => selectAspect(item.id)}
-                  title={item.blurb}
-                >
-                  {item.id === "landscape" ? "横屏" : "竖屏"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="toolbarGroup">
-            <span>模板</span>
-            <div className="swatchRow">
-              {VIDEO_TEMPLATES.filter((item) => item.id !== "host").map(
-                (item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`swatchBtn${templateId === item.id ? " active" : ""}`}
-                    data-template={item.id}
-                    onClick={() => selectTemplate(item.id)}
-                    title={`${item.label} · ${item.blurb}`}
-                    aria-label={item.label}
-                  />
-                ),
-              )}
-            </div>
-            <button
-              type="button"
-              className={templateId === "host" ? "active" : "secondary"}
-              onClick={() => selectTemplate("host")}
-              title="固定数字人 · 张嘴、眨眼、手势 · 逐字稿分镜竖屏视频"
-              style={{ padding: "6px 10px", fontSize: 12, borderRadius: 7 }}
-            >
-              数字人主持人
-            </button>
-            <span className="meta" style={{ marginTop: 0 }}>
-              {activeTemplate.label}
-            </span>
-          </div>
-
-          <div className="toolbarGroup">
-            <span>音色</span>
-            <select
-              className="voiceSelect"
-              value={voiceId}
-              onChange={(event) => selectVoice(event.target.value)}
-              disabled={busy}
-              title={voicesSource ? `来源：${voicesSource}` : "Azure 中文音色"}
-            >
-              {(voices.some((item) => item.id === voiceId)
-                ? voices
-                : [
-                    { id: voiceId, label: voiceId },
-                    ...voices,
-                  ]
-              ).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label || item.id}
-                </option>
-              ))}
-            </select>
-            <button
-              className="secondary voicePreviewBtn"
-              type="button"
-              onClick={previewVoice}
-              disabled={busy}
-            >
-              {previewingVoice ? "试听中" : "试听"}
-            </button>
-          </div>
-
-          <div className="toolbarGrow" />
-
-          <div className="toolbarActions">
-            <button
-              className="secondary"
-              type="button"
-              onClick={() => {
-                setEditorTab("script");
-                generateScript();
-              }}
-              disabled={busy}
-            >
-              {scripting ? "生成中" : "生成逐字稿"}
-            </button>
-            {templateId === "host" ? (
-              <button
-                className="secondary"
-                type="button"
-                onClick={generateBeats}
-                disabled={busy || !hasScript}
-              >
-                {planning ? "生成中" : "生成分镜"}
-              </button>
-            ) : null}
-            <button
-              className="secondary"
-              type="button"
-              onClick={synthesizeSpeech}
-              disabled={busy}
-            >
-              {synthesizing ? "合成中" : "合成语音"}
-            </button>
-            <button type="button" onClick={renderVideo} disabled={busy || (templateId === "host" && !hostWorkflow.canRender)}>
-              {rendering ? "渲染中" : "生成 MP4"}
-            </button>
-          </div>
-        </div>
+        <WorkbenchToolbar
+          weeklyLocale={weeklyLocale}
+          issueNumber={parsedProps.issueNumber}
+          cases={parsedProps.cases}
+          timedCases={props.cases}
+          onRecordingRowsChange={updateRecordingRows}
+          aspect={aspect}
+          onSelectAspect={selectAspect}
+          templateId={templateId}
+          activeTemplate={activeTemplate}
+          onSelectTemplate={selectTemplate}
+          voiceId={voiceId}
+          voices={voices}
+          voicesSource={voicesSource}
+          onSelectVoice={selectVoice}
+          previewingVoice={previewingVoice}
+          onPreviewVoice={previewVoice}
+          busy={busy}
+          scripting={scripting}
+          onGenerateScript={() => {
+            setEditorTab("script");
+            generateScript();
+          }}
+          planning={planning}
+          hasScript={hasScript}
+          onGenerateBeats={generateBeats}
+          synthesizing={synthesizing}
+          onSynthesizeSpeech={synthesizeSpeech}
+          rendering={rendering}
+          canRenderHost={hostWorkflow.canRender}
+          onRenderVideo={renderVideo}
+        />
 
         <div className="workspaceMain">
           <div className="previewCol">
             {templateId === "host" ? (
-              <p className="previewMeta" role="status" style={{ marginTop: 0 }}>
+              <p
+                className="previewMeta"
+                role="status"
+                style={{ marginTop: 0 }}
+              >
                 {hostWorkflow.isSample
                   ? "正在展示数字人效果示例，可直接播放。制作你的视频：生成逐字稿 → 生成分镜 → 生成 MP4；语音可选。"
                   : `已应用数字人主持人 · ${previewProps.beats.length} 条分镜 · 预览与 MP4 使用同一人物动画。语音合成后会自动更新时间轴。`}
@@ -1240,7 +925,9 @@ function App() {
                 inputProps={previewProps}
                 durationInFrames={Math.max(1, durationInFrames)}
                 fps={30}
-                compositionWidth={templateId === "host" ? 1080 : activeFormat.width}
+                compositionWidth={
+                  templateId === "host" ? 1080 : activeFormat.width
+                }
                 compositionHeight={
                   templateId === "host" ? 1920 : activeFormat.height
                 }
@@ -1262,9 +949,9 @@ function App() {
             </div>
 
             <p className="previewMeta">
-              第{props.issueNumber}期 · {props.coverTitle} · {props.cases.length}{" "}
-              条 · {Math.round(durationInFrames / 30)}s · {activeFormat.label} ·{" "}
-              {activeTemplate.label} · 逐字稿{" "}
+              第{props.issueNumber}期 · {props.coverTitle} ·{" "}
+              {props.cases.length} 条 · {Math.round(durationInFrames / 30)}s ·{" "}
+              {activeFormat.label} · {activeTemplate.label} · 逐字稿{" "}
               <code>{hasScript ? script.source : "未生成"}</code> · 语音{" "}
               <code>{hasVoice ? "已合成" : "未合成"}</code>
             </p>

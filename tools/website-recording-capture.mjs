@@ -109,6 +109,11 @@ export async function captureWebsite(
   const { viewportPreset, durationSeconds } = captureParameters(item);
   const productUrl = normalizeProductUrl(item.productUrl);
   const viewport = VIEWPORTS[viewportPreset];
+  const scaleFactor = viewportPreset === "mobile" ? 2 : 1;
+  const recordSize = {
+    width: viewport.width * scaleFactor,
+    height: viewport.height * scaleFactor,
+  };
   const incomingSignal = signal;
   const chromium = providedChromium || (await import("playwright")).chromium;
   const temp = await mkdtemp(path.join(os.tmpdir(), "website-recording-"));
@@ -154,8 +159,8 @@ export async function captureWebsite(
     check();
     context = await browser.newContext({
       viewport,
-      deviceScaleFactor: 1,
-      recordVideo: { dir: temp, size: viewport },
+      deviceScaleFactor: scaleFactor,
+      recordVideo: { dir: temp, size: recordSize },
       serviceWorkers: "block",
       acceptDownloads: false,
       permissions: [],
@@ -235,16 +240,22 @@ export async function captureWebsite(
       null,
       { timeout: Math.max(1, Math.min(5000, deadline - Date.now())) },
     );
-    let previous = "",
+    let previous = null,
       stable = 0;
     for (let sample = 0; sample < 6 && stable < 2; sample++) {
-      const current = await page.evaluate(() =>
-        JSON.stringify([
-          document.body?.innerText?.slice(0, 5000),
-          document.documentElement.scrollHeight,
-        ]),
-      );
-      stable = current === previous ? stable + 1 : 0;
+      const current = await page.evaluate(() => ({
+        textLen: (document.body?.innerText || "").trim().length,
+        scrollHeight: document.documentElement.scrollHeight,
+        images: [...document.images].filter(
+          (image) => image.complete && image.naturalWidth > 20,
+        ).length,
+      }));
+      const isClose =
+        previous &&
+        Math.abs(current.scrollHeight - previous.scrollHeight) <= 24 &&
+        Math.abs(current.textLen - previous.textLen) <= 60 &&
+        (current.textLen >= 20 || current.images > 0);
+      stable = isClose ? stable + 1 : 0;
       previous = current;
       await page.waitForTimeout(250);
     }
@@ -252,14 +263,29 @@ export async function captureWebsite(
       throw fault("UNSTABLE_PAGE", "网站仍在加载，请重试或使用截图");
     if (Date.now() > deadline)
       throw fault("PREPARATION_TIMEOUT", "网站准备超时");
-    const visible = await page.evaluate(() => ({
-      text: document.body?.innerText?.slice(0, 5000) || "",
-      password: !!document.querySelector('input[type="password"]'),
-      images: [...document.images].filter(
-        (image) => image.complete && image.naturalWidth > 20,
-      ).length,
-      title: document.title,
-    }));
+    const visible = await page.evaluate(() => {
+      const isVisible = (element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          Number(style.opacity || "1") > 0.05
+        );
+      };
+      return {
+        text: document.body?.innerText?.slice(0, 5000) || "",
+        password: [...document.querySelectorAll('input[type="password"]')].some(
+          isVisible,
+        ),
+        images: [...document.images].filter(
+          (image) => image.complete && image.naturalWidth > 20,
+        ).length,
+        title: document.title,
+      };
+    });
     if (
       visible.password ||
       /verify you are human|checking your browser|just a moment|请完成验证|人机验证/i.test(
@@ -289,25 +315,67 @@ export async function captureWebsite(
     clearTimeout(preparationTimer);
     await onPhase("recording");
     const started = Date.now();
-    await page.waitForTimeout(2000);
-    const stepDuration = (durationSeconds * 1000 - 4000) / 3;
-    for (let index = 0; index < 3; index++) {
+    await page.waitForTimeout(1500);
+    const totalScrollBudgetMs = Math.max(4500, durationSeconds * 1000 - 2800);
+    const segmentCount = 3;
+    const segmentTotalMs = totalScrollBudgetMs / segmentCount;
+    const scrollAnimMs = Math.max(1200, Math.round(segmentTotalMs * 0.72));
+    const pauseMs = Math.max(400, Math.round(segmentTotalMs - scrollAnimMs));
+    for (let index = 0; index < segmentCount; index++) {
       check();
-      await page.evaluate(() =>
-        window.scrollBy({
-          top: Math.min(
-            window.innerHeight * 0.8,
-            Math.max(
-              0,
-              document.documentElement.scrollHeight -
-                window.innerHeight -
-                window.scrollY,
-            ),
-          ),
-          behavior: "smooth",
-        }),
+      await page.evaluate(
+        async ({ stepIndex, totalSteps, animMs }) => {
+          const findScroller = () => {
+            const root = document.scrollingElement || document.documentElement;
+            if (root && root.scrollHeight - window.innerHeight > 80) {
+              return { node: null, max: root.scrollHeight - window.innerHeight, viewH: window.innerHeight };
+            }
+            let best = null;
+            let bestArea = 0;
+            for (const el of document.querySelectorAll("main, section, div")) {
+              const style = getComputedStyle(el);
+              if (!/(auto|scroll)/.test(style.overflowY)) continue;
+              const overflow = el.scrollHeight - el.clientHeight;
+              if (overflow <= 80) continue;
+              const rect = el.getBoundingClientRect();
+              const area = rect.width * rect.height;
+              if (area > bestArea) {
+                bestArea = area;
+                best = { node: el, max: overflow, viewH: el.clientHeight };
+              }
+            }
+            return best || { node: null, max: Math.max(0, (root?.scrollHeight || 0) - window.innerHeight), viewH: window.innerHeight };
+          };
+          const scroller = findScroller();
+          const targetTotal = Math.min(scroller.max, scroller.viewH * 2.8);
+          if (targetTotal <= 10) return;
+          const startY = scroller.node ? scroller.node.scrollTop : window.scrollY;
+          const endY = Math.min(
+            scroller.max,
+            (targetTotal * (stepIndex + 1)) / totalSteps,
+          );
+          const delta = endY - startY;
+          if (delta <= 2) return;
+          const t0 = Date.now();
+          await new Promise((resolve) => {
+            const step = () => {
+              const p = Math.min(1, (Date.now() - t0) / animMs);
+              const eased =
+                p < 0.5
+                  ? 4 * p * p * p
+                  : 1 - Math.pow(-2 * p + 2, 3) / 2;
+              const nextY = startY + delta * eased;
+              if (scroller.node) scroller.node.scrollTop = nextY;
+              else window.scrollTo(0, nextY);
+              if (p < 1) window.requestAnimationFrame(step);
+              else resolve();
+            };
+            window.requestAnimationFrame(step);
+          });
+        },
+        { stepIndex: index, totalSteps: segmentCount, animMs: scrollAnimMs },
       );
-      await page.waitForTimeout(stepDuration);
+      await page.waitForTimeout(pauseMs);
       await assertRecordingUnobstructed(page);
     }
     await page.waitForTimeout(
@@ -433,8 +501,8 @@ export async function captureWebsite(
       !stream ||
       stream.codec_name !== "h264" ||
       stream.pix_fmt !== "yuv420p" ||
-      stream.width !== viewport.width ||
-      stream.height !== viewport.height ||
+      stream.width !== recordSize.width ||
+      stream.height !== recordSize.height ||
       stream.avg_frame_rate !== "30/1" ||
       probe.streams.some((s) => s.codec_type === "audio") ||
       Math.abs(durationMs - durationSeconds * 1000) > 1000 / 30 + 1
@@ -449,7 +517,7 @@ export async function captureWebsite(
       videoBase64: (await readFile(output)).toString("base64"),
       posterBase64: (await readFile(poster)).toString("base64"),
       metadata: {
-        ...viewport,
+        ...recordSize,
         durationMs,
         fps: 30,
         codec: "h264",

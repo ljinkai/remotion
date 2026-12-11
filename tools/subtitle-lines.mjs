@@ -1,5 +1,6 @@
 /**
- * Keep in sync with src/subtitleLines.ts (Remotion / browser side).
+ * Single source of truth for subtitle line splitting and cue timing.
+ * Shared by both Node/workbench tools and Remotion browser code (re-exported via src/subtitleLines.ts).
  */
 
 export const MAX_SUBTITLE_CHARS = 16;
@@ -273,10 +274,29 @@ export const splitSubtitleLines = (raw) => {
       .filter(Boolean);
   }
 
-  return text
+  const rawSegments = text
     .split(/[，,。．.；;！？!?\n]+/u)
     .map((item) => stripSubtitlePunctuation(item.split("\u0000").join(".")))
     .filter(Boolean);
+
+  // Merge tiny lead-ins like "第一条" with the following title so they never flash alone.
+  const merged = [];
+  for (let index = 0; index < rawSegments.length; index += 1) {
+    const current = rawSegments[index];
+    const next = rawSegments[index + 1];
+    if (
+      next &&
+      isLeadIn(current) &&
+      !isAuthorLike(next) &&
+      charLen(current) + 1 + charLen(next) <= HARD_SUBTITLE_CHARS + 4
+    ) {
+      merged.push(`${current} ${next}`);
+      index += 1;
+    } else {
+      merged.push(current);
+    }
+  }
+  return merged;
 };
 
 export const buildProvisionalCues = (raw, durationMs) => {

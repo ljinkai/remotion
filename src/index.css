@@ -32,14 +32,9 @@ body {
   --stage: #10141d;
   --glow-a: rgba(56, 214, 198, 0.18);
   --glow-b: rgba(255, 123, 104, 0.2);
-  --progress: linear-gradient(90deg, #38d6c6, #f6c95f, #ff7b68, #7aa7ff);
-  --cover-wash:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.52), transparent 72%),
-    radial-gradient(
-      circle at 72% 54%,
-      rgba(56, 214, 198, 0.22),
-      transparent 28%
-    );
+  --poster-mark: #ffc83d;
+  --poster-collage-top: #4b5756;
+  --poster-collage-bottom: #1e2629;
   --radius: 8px;
   --subtitle-radius: 8px;
 }
@@ -55,14 +50,9 @@ body {
   --stage: #0c0c0c;
   --glow-a: rgba(232, 197, 71, 0.14);
   --glow-b: rgba(255, 255, 255, 0.08);
-  --progress: linear-gradient(90deg, #e8c547, #f5f5f5, #c9a227);
-  --cover-wash:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.7), transparent 68%),
-    radial-gradient(
-      circle at 78% 48%,
-      rgba(232, 197, 71, 0.18),
-      transparent 30%
-    );
+  --poster-mark: #f0cf5a;
+  --poster-collage-top: #38352e;
+  --poster-collage-bottom: #141311;
   --radius: 0;
   --subtitle-radius: 0;
 }
@@ -78,14 +68,9 @@ body {
   --stage: #0a1824;
   --glow-a: rgba(94, 200, 255, 0.2);
   --glow-b: rgba(122, 215, 197, 0.16);
-  --progress: linear-gradient(90deg, #5ec8ff, #7ad7c5, #8aa4ff);
-  --cover-wash:
-    linear-gradient(90deg, rgba(4, 18, 30, 0.62), transparent 70%),
-    radial-gradient(
-      circle at 74% 52%,
-      rgba(94, 200, 255, 0.24),
-      transparent 30%
-    );
+  --poster-mark: #7cd8ff;
+  --poster-collage-top: #355066;
+  --poster-collage-bottom: #122334;
   --radius: 14px;
   --subtitle-radius: 14px;
 }
@@ -101,14 +86,9 @@ body {
   --stage: #1a100c;
   --glow-a: rgba(255, 138, 91, 0.2);
   --glow-b: rgba(255, 200, 87, 0.14);
-  --progress: linear-gradient(90deg, #ff8a5b, #ffc857, #ff6b6b);
-  --cover-wash:
-    linear-gradient(90deg, rgba(20, 6, 4, 0.62), transparent 70%),
-    radial-gradient(
-      circle at 76% 50%,
-      rgba(255, 138, 91, 0.24),
-      transparent 30%
-    );
+  --poster-mark: #ffbe55;
+  --poster-collage-top: #593b32;
+  --poster-collage-bottom: #261611;
   --radius: 10px;
   --subtitle-radius: 10px;
 }
@@ -124,12 +104,9 @@ body {
   --stage: #141a22;
   --glow-a: rgba(100, 210, 255, 0.1);
   --glow-b: rgba(167, 139, 250, 0.1);
-  --progress: linear-gradient(90deg, #64d2ff, #a78bfa, #34d399);
-  --cover-wash: linear-gradient(
-    105deg,
-    rgba(14, 17, 22, 0.88),
-    transparent 58%
-  );
+  --poster-mark: #8ee0ff;
+  --poster-collage-top: #3e4552;
+  --poster-collage-bottom: #1a1f28;
   --radius: 4px;
   --subtitle-radius: 4px;
 }
@@ -156,19 +133,6 @@ body {
   font-weight: 850;
 }
 
-.progressTrack {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.progressFill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--progress);
-}
-
 .coverSceneLayout,
 .caseSceneLayout,
 .closingSceneLayout {
@@ -177,6 +141,12 @@ body {
   inset: 0;
 }
 
+/* Keep the cover safety area free of the persistent weekly header. */
+.coverSceneLayout {
+  z-index: 21;
+}
+
+/* —— Cover poster —— */
 .coverBackdrop {
   position: absolute;
   inset: 0;
@@ -192,27 +162,21 @@ body {
     linear-gradient(135deg, var(--bg) 0%, var(--bg-2) 100%);
 }
 
+.coverBackdrop--poster {
+  inset: 16px 24px 24px;
+  background: transparent;
+  overflow: visible;
+}
+
 .coverTile {
   position: absolute;
   overflow: hidden;
   background: var(--stage);
 }
 
-.coverTile--full {
-  border-radius: 0;
-  box-shadow: none;
-  border: none;
-}
-
-.coverTile--mag {
-  border-radius: calc(var(--radius) + 4px);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
 .coverTile--poster {
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     0 18px 48px rgba(0, 0, 0, 0.42),
     0 4px 14px rgba(0, 0, 0, 0.28);
@@ -223,36 +187,12 @@ body {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  filter: saturate(0.88) brightness(0.82) contrast(1.06);
   transform-origin: center;
 }
 
 .coverTileImg--poster {
   object-position: top center;
   filter: saturate(1.02) brightness(1) contrast(1.04);
-}
-
-.coverBackdropVeil {
-  z-index: 10;
-  /* Soft wash — text bar provides local contrast */
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.18) 0%,
-    rgba(0, 0, 0, 0.08) 28%,
-    rgba(0, 0, 0, 0.22) 62%,
-    rgba(0, 0, 0, 0.42) 100%
-  );
-}
-
-.coverBackdropGrain {
-  z-index: 11;
-  opacity: 0.06;
-  mix-blend-mode: soft-light;
-  background-image:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
-  pointer-events: none;
 }
 
 .coverScene,
@@ -299,13 +239,15 @@ body {
   gap: 24px;
   padding: 0 112px 24px;
   background: transparent;
+  overflow: hidden;
 }
 
-.coverBrandEyebrow {
-  margin: 0;
-  color: #8a8378;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+.coverMasthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 32px;
 }
 
 .coverBrandTitle {
@@ -317,6 +259,14 @@ body {
   letter-spacing: -0.03em;
 }
 
+.coverPosterIssue {
+  color: #16130f;
+  font-size: 64px;
+  font-weight: 950;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
 .coverPosterTheme {
   font-family: "Source Han Sans CN", "PingFang SC", sans-serif;
   font-synthesis: none;
@@ -326,30 +276,17 @@ body {
   font-weight: 900;
   line-height: 1.12;
   letter-spacing: -0.02em;
-}
-
-.coverMasthead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  gap: 32px;
-}
-.coverPosterIssue {
-  color: #16130f;
-  font-size: 64px;
-  font-weight: 950;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.coverPosterTheme {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .coverPosterTheme mark {
   color: inherit;
-  background: linear-gradient(#ffc83d, #ffc83d) no-repeat left 0 bottom 0.08em /
-    100% 0.92em;
+  background: linear-gradient(
+      var(--poster-mark, #ffc83d),
+      var(--poster-mark, #ffc83d)
+    )
+    no-repeat left 0 bottom 0.08em / 100% 0.92em;
   padding: 0 0.08em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -359,19 +296,13 @@ body {
 .coverWave {
   position: relative;
   z-index: 2;
-  flex: 0 0 28px;
+  flex: 0 0 32px;
   display: block;
   width: 100%;
   height: 32px;
-  flex-basis: 32px;
   margin-top: -1px;
   margin-bottom: -1px;
   overflow: visible;
-}
-
-.coverHeader .coverThemeTitle,
-.coverHeader .coverThemeSub {
-  margin: 0;
 }
 
 .coverCollage {
@@ -386,159 +317,14 @@ body {
   z-index: 1;
   margin-top: 0;
   border-radius: 0;
-  background: linear-gradient(#62645f, #30322e);
-  padding: 20px 32px 32px;
+  background: linear-gradient(
+    var(--poster-collage-top, #4b5756),
+    var(--poster-collage-bottom, #1e2629)
+  );
   overflow: hidden;
 }
 
-.coverBackdrop--poster {
-  background: transparent;
-  overflow: visible;
-}
-
-.coverMain {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 48px;
-  padding: 0 72px;
-}
-
-.coverBrandBlock {
-  position: relative;
-  z-index: 11;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: min(980px, 58%);
-  padding: 48px 52px 52px;
-  border-radius: calc(var(--radius) + 8px);
-  background: rgba(6, 8, 12, 0.78);
-  backdrop-filter: blur(18px);
-  box-shadow:
-    0 28px 72px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-    0 0 0 1px rgba(56, 214, 198, 0.08);
-}
-
-.coverBrandName {
-  margin: 0 0 18px;
-  color: var(--accent);
-  font-weight: 950;
-  letter-spacing: 0.04em;
-  opacity: 1;
-}
-
-.coverBrandLine {
-  height: 5px;
-  margin: 22px 0 28px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-}
-
-.coverIssueNumber {
-  margin: 0 0 28px;
-  color: #ffffff;
-  font-weight: 950;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  opacity: 1;
-}
-
-.coverIssueLabel {
-  display: inline-block;
-  margin: 0;
-  padding: 10px 18px;
-  border-radius: 999px;
-  color: #061018;
-  background: var(--accent);
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-transform: none;
-  box-shadow: 0 8px 24px rgba(56, 214, 198, 0.35);
-}
-
-.coverThemeBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  opacity: 1;
-}
-
-.coverThemeTitle {
-  margin: 0;
-  max-width: 100%;
-  color: #ffe566;
-  font-weight: 950;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 0 rgba(180, 120, 0, 0.55),
-    0 4px 0 rgba(0, 0, 0, 0.35),
-    0 6px 0 rgba(0, 0, 0, 0.28),
-    0 10px 18px rgba(0, 0, 0, 0.55),
-    0 0 32px rgba(255, 214, 64, 0.4),
-    0 18px 48px rgba(0, 0, 0, 0.65);
-  opacity: 1;
-}
-
-.coverThemeHook {
-  margin: 0;
-  max-width: 100%;
-  color: #ffffff;
-  font-weight: 900;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  opacity: 0.96;
-}
-
-.coverThemeSub {
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 40px;
-  font-weight: 850;
-  opacity: 1;
-}
-
-.coverFooterBrand {
-  margin: 32px 0 0;
-  color: rgba(255, 255, 255, 0.58);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-align: right;
-}
-
-.coverBadge {
-  position: relative;
-  z-index: 11;
-  flex: 0 0 auto;
-  align-self: flex-end;
-  max-width: 420px;
-  margin-bottom: 12px;
-  padding: 24px 32px;
-  border-left: 8px solid var(--accent-2);
-  background: #000;
-  color: #ffffff;
-  font-size: 40px;
-  font-weight: 950;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  opacity: 1;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
-}
-
-.coverTitle p,
-.closingLabel {
-  margin: 0 0 22px;
-  color: var(--accent);
-  font-size: 34px;
-  font-weight: 950;
-}
-
+/* —— Case scene —— */
 .caseSceneLayout {
   /* Bottom band reserved for absolute captions — keeps image/meta stable. */
   padding: 96px 72px 200px;
@@ -561,18 +347,19 @@ body {
 }
 
 .imageStage--portrait .caseImage {
-  inset: 18px 18%;
-  width: calc(100% - 36%);
-  height: calc(100% - 36px);
+  inset: 12px 5%;
+  width: calc(100% - 10%);
+  height: calc(100% - 24px);
 }
 
 .imageStage--tall .caseImage {
-  inset: 14px 16%;
-  width: calc(100% - 32%);
-  height: calc(100% - 28px);
+  inset: 10px 6%;
+  width: calc(100% - 12%);
+  height: calc(100% - 20px);
   object-fit: cover;
   object-position: center top;
   transform-origin: center top;
+  border-radius: 10px;
 }
 
 .imageStage--landscape .caseImage {
@@ -735,6 +522,7 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* —— Subtitles —— */
 .sceneSubtitleRegion {
   flex: 0 0 auto;
   min-height: 128px;
@@ -773,16 +561,13 @@ body {
   white-space: pre-wrap;
   overflow: visible;
   text-overflow: unset;
-  text-shadow:
-    -4px -4px 0 #000,
-    4px -4px 0 #000,
-    -4px 4px 0 #000,
-    4px 4px 0 #000,
-    -4px 0 0 #000,
-    4px 0 0 #000,
-    0 -4px 0 #000,
-    0 4px 0 #000,
-    0 6px 12px rgba(0, 0, 0, 0.5);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 8px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 5px 16px rgba(0, 0, 0, 0.65);
+}
+
+.sceneSubtitleAccent {
+  color: #ffe156;
 }
 
 .coverSceneLayout .sceneSubtitleRegion {
@@ -792,11 +577,16 @@ body {
   bottom: 0;
   z-index: 12;
   flex: none;
-  min-height: 144px;
+  min-height: 132px;
   max-height: none;
-  margin: 0 72px 48px;
-  padding: 20px 44px;
-  background: transparent;
+  margin: 0 72px 40px;
+  padding: 18px 40px;
+  border-radius: 16px;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 9, 13, 0.24) 0%,
+    rgba(7, 9, 13, 0.68) 100%
+  );
   border: none;
   box-shadow: none;
 }
@@ -819,6 +609,14 @@ body {
   bottom: 0;
   z-index: 12;
   flex: none;
+}
+
+/* —— Closing scene —— */
+.closingLabel {
+  margin: 0 0 22px;
+  color: var(--accent);
+  font-size: 34px;
+  font-weight: 950;
 }
 
 .closingScene {
@@ -849,12 +647,6 @@ body {
   opacity: 0.72;
 }
 
-.scene[data-aspect="portrait"] .closingCta {
-  margin-top: 40px;
-  font-size: 26px;
-  opacity: 0.68;
-}
-
 /* —— Portrait / mobile 9:16 —— */
 .scene[data-aspect="portrait"] .header {
   left: 36px;
@@ -883,100 +675,28 @@ body {
   padding: 0 56px 24px;
 }
 
+.scene[data-aspect="portrait"] .coverPosterIssue {
+  font-size: 48px;
+}
+
 .scene[data-aspect="portrait"] .coverWave {
   flex-basis: 44px;
+  height: 44px;
 }
 
-.scene[data-aspect="portrait"] .coverCollage--poster {
-  margin-top: 0;
-}
-
-.scene[data-aspect="portrait"] .coverMain {
-  position: relative;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0;
-  padding: 0 36px;
-}
-
-.scene[data-aspect="portrait"] .coverBrandBlock {
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 100%;
-  padding: 36px 32px 40px;
-  border-radius: 24px;
-  background: rgba(6, 8, 12, 0.82);
-  box-shadow:
-    0 22px 56px rgba(0, 0, 0, 0.48),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 0 0 1px rgba(56, 214, 198, 0.1);
-}
-
-.scene[data-aspect="portrait"] .coverBrandName {
-  margin-bottom: 10px;
-}
-
-.scene[data-aspect="portrait"] .coverBrandLine {
-  height: 4px;
-  margin: 20px 0 26px;
-}
-
-.scene[data-aspect="portrait"] .coverIssueLabel {
-  padding: 12px 18px;
-}
-
-.scene[data-aspect="portrait"] .coverThemeBlock {
-  gap: 22px;
-}
-
-.scene[data-aspect="portrait"] .coverThemeTitle {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-  line-height: 1.1;
-}
-
-.scene[data-aspect="portrait"] .coverThemeSub {
-  font-size: 36px;
-  opacity: 0.92;
-}
-
-.scene[data-aspect="portrait"] .coverFooterBrand {
-  margin-top: 28px;
-  text-align: left;
-}
-
-.scene[data-aspect="portrait"] .coverBadge {
-  position: absolute;
-  left: 48px;
-  right: auto;
-  bottom: 16px;
-  align-self: auto;
-  max-width: min(72%, 420px);
-  margin-bottom: 0;
-  z-index: 12;
-}
-
-.scene[data-aspect="portrait"] .coverBackdropVeil {
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.32) 0%,
-    rgba(0, 0, 0, 0.1) 16%,
-    rgba(0, 0, 0, 0) 34%,
-    rgba(0, 0, 0, 0.08) 70%,
-    rgba(0, 0, 0, 0.28) 100%
-  );
+.scene[data-aspect="portrait"] .coverBackdrop--poster {
+  inset: 14px 18px 20px;
 }
 
 .scene[data-aspect="portrait"] .coverSceneLayout .sceneSubtitleRegion {
   flex: none;
   height: auto;
-  min-height: 112px;
+  min-height: 0;
   max-height: none;
-  align-items: flex-end;
-  padding: 8px 4px;
-  background: transparent;
+  align-items: center;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: rgba(7, 9, 13, 0.56);
   border: none;
   box-shadow: none;
   overflow: visible;
@@ -992,8 +712,8 @@ body {
 }
 
 .scene[data-aspect="portrait"] .caseSceneLayout {
-  /* 400 caption inset + room for multi-line subtitles */
-  padding: 120px 36px 560px;
+  /* 400 caption inset + room for captions while keeping screenshot large */
+  padding: 112px 32px 520px;
   gap: 14px;
 }
 
@@ -1008,44 +728,60 @@ body {
 }
 
 .scene[data-aspect="portrait"] .caseImageRegion {
-  flex: 1 1 72%;
+  flex: 1 1 74%;
 }
 
 .scene[data-aspect="portrait"] .imageStage--portrait .caseImage {
-  inset: 20px 10%;
-  width: calc(100% - 20%);
-  height: calc(100% - 40px);
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
 }
 
 .scene[data-aspect="portrait"] .imageStage--tall .caseImage {
-  inset: 16px 10%;
-  width: calc(100% - 20%);
-  height: calc(100% - 32px);
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
 }
 
 .scene[data-aspect="portrait"] .imageStage--landscape .caseImage {
-  inset: 28px 24px;
-  width: calc(100% - 48px);
-  height: calc(100% - 56px);
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
 }
 
 .scene[data-aspect="portrait"] .caseMetaStrip {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   min-height: 0;
+  padding: 4px 4px 0;
 }
 
-.scene[data-aspect="portrait"] .caseMetric {
-  max-width: 100%;
-  text-align: left;
-  font-size: 30px;
+.scene[data-aspect="portrait"] .caseIdentity {
+  gap: 14px;
 }
 
 .scene[data-aspect="portrait"] .caseIdentity span {
-  width: 56px;
-  height: 56px;
-  font-size: 22px;
+  width: auto;
+  min-width: 70px;
+  height: 54px;
+  padding: 0 10px;
+  font-size: 18px;
+}
+
+.scene[data-aspect="portrait"] .caseIdentity h2 {
+  margin: 0 0 4px;
+}
+
+.scene[data-aspect="portrait"] .caseMetric {
+  max-width: 340px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: right;
+  font-size: 26px;
 }
 
 .scene[data-aspect="portrait"] .sceneSubtitleRegion {
@@ -1079,21 +815,14 @@ body {
   line-height: 1.4;
   overflow-wrap: anywhere;
   word-break: break-word;
-  /* Open caption: white fill + 4px black stroke + light drop */
-  text-shadow:
-    -4px -4px 0 #000,
-    4px -4px 0 #000,
-    -4px 4px 0 #000,
-    4px 4px 0 #000,
-    -4px 0 0 #000,
-    4px 0 0 #000,
-    0 -4px 0 #000,
-    0 4px 0 #000,
-    0 6px 12px rgba(0, 0, 0, 0.5);
+  /* Crisp vector outer stroke + soft drop shadow */
+  paint-order: stroke fill;
+  -webkit-text-stroke: 9px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.68);
 }
 
 .scene[data-aspect="portrait"] .closingScene {
-  padding: 120px 48px 560px;
+  padding: 120px 48px 520px;
 }
 
 .scene[data-aspect="portrait"] .closingScene h2 {
@@ -1102,6 +831,12 @@ body {
 
 .scene[data-aspect="portrait"] .closingLabel {
   font-size: 26px;
+}
+
+.scene[data-aspect="portrait"] .closingCta {
+  margin-top: 40px;
+  font-size: 26px;
+  opacity: 0.68;
 }
 
 .scene[data-aspect="portrait"] .fallbackPoster {
@@ -1120,16 +855,7 @@ body {
   font-size: 26px;
 }
 
-.scene[data-aspect="portrait"] .coverPosterIssue {
-  font-size: 48px;
-}
-
-/* Keep the cover safety area free of the persistent weekly header. */
-.coverSceneLayout {
-  z-index: 21;
-}
-
-/* Shared by Player preview and MP4: landscape case editorial layout. */
+/* —— Landscape editorial layout (16:9) —— */
 .scene[data-aspect="landscape"] .header {
   left: 48px;
   right: auto;
@@ -1139,113 +865,223 @@ body {
   font-weight: 650;
   opacity: 0.72;
 }
+
 .caseSceneLayout--editorial {
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   gap: 40px;
-  padding: 76px 48px 148px;
+  padding: 76px 48px 152px;
 }
+
 .caseSceneLayout--editorial .caseImageRegion {
   min-width: 0;
   height: 100%;
 }
+
 .caseSceneLayout--editorial .imageStage--landscape .caseImage {
   inset: 0;
   width: 100%;
   height: 100%;
 }
+
 .caseEditorial {
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-self: stretch;
-  padding: 24px 0 16px;
+  padding: 26px 28px 22px;
+  border-radius: var(--radius);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.34);
 }
+
 .caseCounter {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 30px;
-  font-size: 20px;
-  line-height: 1.5;
+  margin-bottom: 12px;
+  font-size: 19px;
+  line-height: 1.4;
 }
+
 .caseCounter strong {
   color: var(--case-accent);
-  font-size: 26px;
+  font-size: 25px;
   white-space: nowrap;
 }
+
 .caseCounter span {
   color: var(--fg-muted);
 }
+
+.caseStepBar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+
+.caseStepDot {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.caseStepDot--done {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.caseStepDot--active {
+  background: var(--case-accent);
+  box-shadow: 0 0 10px var(--case-accent);
+}
+
+.caseTagPill {
+  align-self: flex-start;
+  margin-bottom: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--case-accent);
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
 .caseEditorial h2 {
   margin: 0 0 18px;
   line-height: 1.14;
   font-weight: 850;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
+
+.caseMetricBlock {
+  margin-top: 6px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 4px solid var(--case-accent);
+}
+
+.caseTakeawayBlock {
+  margin-top: 22px;
+}
+
+.caseSectionLabel {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+
 .caseDescription {
   text-wrap: balance;
   margin: 0;
-  color: var(--fg-muted);
+  color: rgba(255, 255, 255, 0.88);
   line-height: 1.55;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }
-.caseMetricBlock,
+
 .caseHighlights {
-  margin-top: 40px;
+  margin-top: 22px;
 }
+
 .caseMetricBlock p,
 .caseHighlights > p {
-  margin: 0 0 12px;
-  font-size: 23px;
-  line-height: 1.5;
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
   color: var(--fg-muted);
 }
+
 .caseMetricBlock strong {
   display: block;
   color: var(--case-accent);
   font-weight: 850;
-  line-height: 1.2;
+  line-height: 1.12;
   overflow-wrap: anywhere;
 }
+
 .caseMetricBlock > span {
   display: block;
-  margin-top: 8px;
-  font-size: 28px;
+  margin-top: 6px;
+  font-size: 22px;
   color: var(--fg-muted);
 }
+
 .caseHighlights > div {
   border-left: 3px solid var(--case-accent);
   padding-left: 12px;
-  margin-top: 16px;
-  font-size: 23px;
-  line-height: 1.5;
+  margin-top: 10px;
+  font-size: 20px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
+
 .caseAttribution {
   margin: auto 0 0;
-  padding-top: 24px;
-  border-top: 1px solid #ffffff26;
-  font-size: 23px;
-  line-height: 1.5;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 20px;
+  line-height: 1.4;
   color: var(--fg-muted);
-  overflow-wrap: anywhere;
 }
+
+.caseAttribution > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.caseAttributionDomain {
+  color: var(--case-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
 .caseSceneLayout--editorial .sceneSubtitleRegion {
-  margin: 0 48px 28px;
-  min-height: 100px;
-  padding: 12px 24px;
-  background: linear-gradient(transparent, #07090d55);
+  margin: 0 48px 24px;
+  min-height: 96px;
+  padding: 12px 28px;
+  border-radius: 12px;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 9, 13, 0.1) 0%,
+    rgba(7, 9, 13, 0.72) 100%
+  );
 }
+
 .caseSceneLayout--editorial .sceneSubtitleText {
   max-width: 1720px;
-  text-shadow:
-    0 2px 4px #000b,
-    0 4px 12px #0008;
-}
-.scene[data-aspect="portrait"] .caseIdentity span {
-  width: auto;
-  min-width: 70px;
-  padding: 0 8px;
-  font-size: 18px;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
 }

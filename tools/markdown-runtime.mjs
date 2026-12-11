@@ -11,6 +11,7 @@ const sourceMtimeMs = async (root) => {
     path.join(root, "tools", "service-runtime-entry.ts"),
     path.join(root, "src", "markdown.ts"),
     path.join(root, "src", "subtitleLines.ts"),
+    path.join(root, "tools", "subtitle-lines.mjs"),
     path.join(root, "src", "narrationScript.ts"),
     path.join(root, "src", "videoData.ts"),
   ];

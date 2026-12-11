@@ -38,7 +38,14 @@ export const posterThemeText = (text: string) => {
 const units = (text: string) =>
   [...text].reduce(
     (sum, char) =>
-      sum + (/\s/.test(char) ? 0.3 : /[\x20-\x7e]/.test(char) ? 0.58 : 1),
+      sum +
+      (/\s/.test(char)
+        ? 0.3
+        : /[A-Z]/.test(char)
+          ? 0.74
+          : /[\x20-\x7e]/.test(char)
+            ? 0.58
+            : 1),
     0,
   );
 export const posterThemeSize = (
@@ -60,7 +67,7 @@ export const posterThemeSize = (
           occupied = 0;
           continue;
         }
-        const span = (units(token) + (part.money ? 0.14 : 0)) * size;
+        const span = (units(token) + (part.money ? 0.2 : 0)) * size;
         if (span > width) {
           lines = Infinity;
           break;
@@ -72,7 +79,7 @@ export const posterThemeSize = (
         occupied += span;
       }
     }
-    if (lines * size * 1.12 <= height) return size;
+    if (lines * size * 1.14 <= height) return size;
   }
   return 36;
 };

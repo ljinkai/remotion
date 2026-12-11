@@ -37,7 +37,13 @@ const request = async (path, options = {}) => {
     );
   return body;
 };
-export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
+export function WebsiteRecordingPanel({
+  cases,
+  timedCases,
+  aspect = "landscape",
+  issueId,
+  onChange,
+}) {
   const projectId = useMemo(
     () => `weekly-${recordingFingerprint(issueId)}`,
     [issueId],
@@ -47,12 +53,15 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
     reconcileRecordingCases(cases, readSaved(storageKey)),
   );
   const [capabilities, setCapabilities] = useState(null);
-  const [viewportPreset, setViewport] = useState("desktop");
+  const [viewportPreset, setViewport] = useState(
+    aspect === "portrait" ? "mobile" : "desktop",
+  );
   const [durationSeconds, setDuration] = useState(16);
   const [error, setError] = useState("");
   const dialog = useRef(null);
   const [activeCase, setActiveCase] = useState("");
   const [reviewed, setReviewed] = useState(new Set());
+  const [urlDrafts, setUrlDrafts] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const current = useRef({ rows, projectId });
   current.current = { rows, projectId };
@@ -212,6 +221,52 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
     setRows((previous) =>
       previous.map((row) => (row.caseId === id ? update(row) : row)),
     );
+  const commitUrlDraft = (row, rawValue) => {
+    const nextRaw = String(rawValue ?? "");
+    setUrlDrafts((prev) => {
+      if (!(row.caseId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[row.caseId];
+      return copy;
+    });
+    if (nextRaw === row.productUrl) return row;
+    const changed = updateRecordingUrl(row, nextRaw);
+    if (nextRaw.trim() && !changed.productUrl) {
+      setError("请输入有效的 HTTP 或 HTTPS 官网网址");
+      return row;
+    }
+    setError("");
+    setRow(row.caseId, () => changed);
+    return changed;
+  };
+  const readyUnselectedCount = rows.filter(
+    (row) =>
+      row.recording &&
+      (row.visualMode !== "recording" ||
+        row.selectedRecording?.assetId !== row.recording.assetId ||
+        row.selectedRecording?.revision !== row.recording.revision),
+  ).length;
+  const applyAllReady = () => {
+    setRows((previous) =>
+      previous.map((row) =>
+        row.recording
+          ? { ...row, visualMode: "recording", selectedRecording: row.recording }
+          : row,
+      ),
+    );
+  };
+  const caseSpeechSeconds = (index) => {
+    const timed = timedCases?.[index];
+    const ms = Number(timed?.audioDurationMs || 0);
+    if (ms > 0) return Math.round(ms / 1000);
+    return 0;
+  };
+  const recommendedDuration = (seconds) => {
+    if (!seconds) return null;
+    if (seconds <= 12) return 12;
+    if (seconds <= 16) return 16;
+    return 20;
+  };
   return (
     <>
       <button
@@ -295,25 +350,49 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
                   </select>
                 </div>
               </details>
-              <button
-                type="button"
-                disabled={
-                  !capabilities?.enabled ||
-                  submitting ||
-                  !rows.some((row) => row.productUrl && !active.has(row.status))
-                }
-                onClick={() => record(rows.map((row) => row.caseId))}
-              >
-                批量录制（
-                {
-                  rows.filter(
-                    (row) => row.productUrl && !active.has(row.status),
-                  ).length
-                }
-                ）
-              </button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                {readyUnselectedCount > 0 && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={applyAllReady}
+                  >
+                    全部采用已就绪（{readyUnselectedCount}）
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={
+                    !capabilities?.enabled ||
+                    submitting ||
+                    !rows.some((row) => row.productUrl && !active.has(row.status))
+                  }
+                  onClick={() => record(rows.map((row) => row.caseId))}
+                >
+                  批量录制（
+                  {
+                    rows.filter(
+                      (row) => row.productUrl && !active.has(row.status),
+                    ).length
+                  }
+                  ）
+                </button>
+              </div>
             </div>
           }
+          {aspect === "portrait" && viewportPreset === "desktop" && (
+            <div className="recordingNotice" role="status" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span>当前为竖屏 9:16，建议使用「移动网页（2x 高清）」视口以获得更饱满的竖屏画面。</span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={submitting || rows.some((row) => active.has(row.status))}
+                onClick={() => setViewport("mobile")}
+              >
+                切换移动网页
+              </button>
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="recordingWorkspace">
             <nav className="recordingList" aria-label="网站素材案例列表">
@@ -351,6 +430,15 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
                     <strong className="recordingTitle">
                       {cases[index]?.index} · {cases[index]?.title}
                     </strong>
+                    {(() => {
+                      const sec = caseSpeechSeconds(index);
+                      const rec = recommendedDuration(sec);
+                      return sec > 0 ? (
+                        <p className="recordingFieldLabel" style={{ margin: "-12px 0 12px" }}>
+                          当前案例口播约 {sec} 秒 · 建议录制 {rec} 秒（超长时会自动无缝循环）
+                        </p>
+                      ) : null;
+                    })()}
                     <label
                       className="recordingFieldLabel"
                       htmlFor={`recording-url-${row.caseId}`}
@@ -361,25 +449,28 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
                       id={`recording-url-${row.caseId}`}
                       aria-label={`${cases[index]?.title}产品网址`}
                       type="url"
-                      key={`${row.caseId}:${row.productUrl}`}
-                      defaultValue={row.productUrl}
+                      value={
+                        row.caseId in urlDrafts
+                          ? urlDrafts[row.caseId]
+                          : row.productUrl
+                      }
                       placeholder="确认官网网址，例如 https://example.com"
                       className="recordingUrl"
-                      onBlur={(event) => {
-                        if (event.target.value !== row.productUrl) {
-                          const changed = updateRecordingUrl(
-                            row,
-                            event.target.value,
-                          );
-                          if (
-                            event.target.value.trim() &&
-                            !changed.productUrl
-                          ) {
-                            setError("请输入有效的 HTTP 或 HTTPS 官网网址");
-                            event.target.value = row.productUrl;
-                          } else setRow(row.caseId, () => changed);
+                      onChange={(event) =>
+                        setUrlDrafts((prev) => ({
+                          ...prev,
+                          [row.caseId]: event.target.value,
+                        }))
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          commitUrlDraft(row, event.currentTarget.value);
                         }
                       }}
+                      onBlur={(event) =>
+                        commitUrlDraft(row, event.target.value)
+                      }
                     />
                     {!row.productUrl &&
                       cases[index]?.productUrlCandidates?.length > 0 && (
@@ -501,6 +592,9 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
                     {row.recording && (
                       <video
                         controls
+                        autoPlay
+                        loop
+                        playsInline
                         onPlay={() =>
                           setReviewed((previous) =>
                             new Set(previous).add(
@@ -512,8 +606,25 @@ export function WebsiteRecordingPanel({ cases, issueId, onChange }) {
                         preload="metadata"
                         src={row.recording.src}
                         poster={row.recording.poster}
-                        style={{ width: "100%", maxHeight: 220, marginTop: 10 }}
+                        style={{ width: "100%", maxHeight: 260, marginTop: 10, borderRadius: 8, background: "#0c1017" }}
                       />
+                    )}
+                    {row.recording && cases[index]?.image && (
+                      <details style={{ marginTop: 10 }}>
+                        <summary className="recordingFieldLabel" style={{ cursor: "pointer" }}>
+                          对比原截图
+                        </summary>
+                        <figure className="recordingScreenshot">
+                          <img
+                            src={
+                              /^(https?:|data:|blob:|\/)/.test(cases[index].image)
+                                ? cases[index].image
+                                : `/${cases[index].image}`
+                            }
+                            alt={`${cases[index].title}原截图`}
+                          />
+                        </figure>
+                      </details>
                     )}
                     {row.recording && (
                       <button
