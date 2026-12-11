@@ -1,3 +1,4 @@
+import { casePresentation, cleanCaseTitle } from "./casePresentation";
 import { usePosterFont } from "./usePosterFont";
 import {
   posterThemeParts,
@@ -200,7 +201,11 @@ const SceneSubtitles: React.FC<{
     >
       <p
         className="sceneSubtitleText"
-        style={{ fontSize: fitSubtitleSize(text, portrait) }}
+        style={{
+          fontSize: portrait
+            ? fitSubtitleSize(text, true)
+            : Math.min(54, fitSubtitleSize(text, false)),
+        }}
       >
         {text}
       </p>
@@ -209,24 +214,13 @@ const SceneSubtitles: React.FC<{
 };
 
 const Header: React.FC<{ video: WeeklyVideoProps }> = ({ video }) => {
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const progress = interpolate(
-    frame,
-    [0, durationInFrames - 1],
-    [0, 100],
-    clamp,
-  );
   const site = video.locale === "en" ? "soloez.com" : "ezindie.com";
 
   return (
     <div className="header">
       <span>
-        {video.headerTitle} {site}
+        {video.headerTitle} · {site}
       </span>
-      <div className="progressTrack">
-        <div className="progressFill" style={{ width: `${progress}%` }} />
-      </div>
     </div>
   );
 };
@@ -693,12 +687,22 @@ const CaseImage: React.FC<{
   );
 };
 
-const CaseScene: React.FC<{
+export const CaseScene: React.FC<{
   item: WeeklyCase;
   portrait?: boolean;
   locale?: "zh" | "en";
   durationInFrames: number;
-}> = ({ item, portrait = false, durationInFrames }) => {
+  caseIndex: number;
+  totalCases: number;
+}> = ({
+  item,
+  portrait = false,
+  durationInFrames,
+  locale = "zh",
+  caseIndex,
+  totalCases,
+}) => {
+  const info = casePresentation(item, locale);
   const frame = useCurrentFrame();
   const meta = [item.author, item.date]
     .filter((part) => part && part !== "Unknown")
@@ -720,6 +724,8 @@ const CaseScene: React.FC<{
   const progress = sceneProgress(localFrame, localDuration);
   const src = images[imageIndex] || "";
   const hasImageSrc = Boolean(src);
+  const selectedRecording = recordingAsset(item);
+  const hasSelectedRecording = Boolean(selectedRecording);
   const [imageShape, setImageShape] = useState<ImageShape>("unknown");
   const [imageBroken, setImageBroken] = useState(false);
   const [shownSrc, setShownSrc] = useState(src);
@@ -730,7 +736,7 @@ const CaseScene: React.FC<{
   }
 
   useEffect(() => {
-    if (!src) {
+    if (!src || hasSelectedRecording) {
       setImageShape("unknown");
       return;
     }
@@ -754,7 +760,7 @@ const CaseScene: React.FC<{
       cancelled = true;
       continueRender(handle);
     };
-  }, [src]);
+  }, [src, hasSelectedRecording]);
 
   const isTall = imageShape === "tall";
   // Mild Ken Burns for normal images; tall X posts zoom in then scroll top→bottom.
@@ -768,7 +774,6 @@ const CaseScene: React.FC<{
     clamp,
   );
   const imageY = isTall ? 0 : interpolate(progress, [0, 1], [0, -16], clamp);
-  const selectedRecording = recordingAsset(item);
   const showFallbackOnly = !hasImageSrc || imageBroken;
   const stageClass = [
     "imageStage",
@@ -785,7 +790,10 @@ const CaseScene: React.FC<{
     .join(" ");
 
   return (
-    <AbsoluteFill className="caseSceneLayout">
+    <AbsoluteFill
+      className={`caseSceneLayout${portrait ? "" : " caseSceneLayout--editorial"}`}
+      style={portrait ? undefined : { display: "grid" }}
+    >
       <div className="caseImageRegion">
         <div className={stageClass}>
           {selectedRecording ? (
@@ -817,20 +825,84 @@ const CaseScene: React.FC<{
         </div>
       </div>
 
-      <div className="caseMetaStrip">
-        <div className="caseIdentity">
-          <span style={{ background: item.color }}>{item.index}</span>
-          <div className="caseIdentityText">
-            <h2 style={{ fontSize: fitCaseTitleSize(item.title, portrait) }}>
-              {item.title}
-            </h2>
-            {meta ? <p>{meta}</p> : null}
+      {portrait ? (
+        <div className="caseMetaStrip">
+          <div className="caseIdentity">
+            <span style={{ background: item.color }}>
+              {String(caseIndex + 1).padStart(2, "0")}/{totalCases}
+            </span>
+            <div className="caseIdentityText">
+              <h2 style={{ fontSize: fitCaseTitleSize(item.title, portrait) }}>
+                {cleanCaseTitle(item.title)}
+              </h2>
+              {meta ? <p>{meta}</p> : null}
+            </div>
           </div>
+          {info.metric && (
+            <strong className="caseMetric" style={{ color: item.color }}>
+              {info.metric.value}
+              {info.metric.unit ? ` ${info.metric.unit}` : ""}
+            </strong>
+          )}
         </div>
-        <strong className="caseMetric" style={{ color: item.color }}>
-          {item.metric}
-        </strong>
-      </div>
+      ) : (
+        <aside
+          className="caseEditorial"
+          style={{ "--case-accent": item.color } as React.CSSProperties}
+        >
+          <div className="caseCounter">
+            <strong>
+              {String(caseIndex + 1).padStart(2, "0")} /{" "}
+              {String(totalCases).padStart(2, "0")}
+            </strong>
+            <span>
+              {locale === "en" ? "Indie maker highlights" : "独立开发案例精选"}
+            </span>
+          </div>
+          <h2
+            style={{
+              fontSize:
+                info.title.length > 36 ? 32 : info.title.length > 18 ? 42 : 58,
+            }}
+          >
+            {info.title}
+          </h2>
+          {info.description && (
+            <p
+              className="caseDescription"
+              style={{ fontSize: info.description.length > 70 ? 24 : 28 }}
+            >
+              {info.description}
+            </p>
+          )}
+          {info.metric ? (
+            <div className="caseMetricBlock">
+              <p>{info.metric.label}</p>
+              <strong
+                style={{
+                  fontSize:
+                    info.metric.value.length > 18
+                      ? 32
+                      : info.metric.value.length > 10
+                        ? 44
+                        : 72,
+                }}
+              >
+                {info.metric.value}
+              </strong>
+              {info.metric.unit && <span>{info.metric.unit}</span>}
+            </div>
+          ) : info.highlights.length > 0 ? (
+            <div className="caseHighlights">
+              <p>{locale === "en" ? "Product highlights" : "内容亮点"}</p>
+              {info.highlights.map((text) => (
+                <div key={text}>{text}</div>
+              ))}
+            </div>
+          ) : null}
+          {meta && <p className="caseAttribution">{meta}</p>}
+        </aside>
+      )}
 
       <SceneSubtitles
         cues={item.cues}
@@ -953,6 +1025,8 @@ export const MyComponent: React.FC<WeeklyVideoProps> = (props) => {
               ) : null}
               <CaseScene
                 item={item}
+                caseIndex={segment.caseIndex}
+                totalCases={themedVideo.cases.length}
                 portrait={portrait}
                 locale={video.locale}
                 durationInFrames={segment.durationFrames}
