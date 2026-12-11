@@ -3,9 +3,25 @@ import { optimizeNarrationForSubtitles } from "./subtitle-lines.mjs";
 const cleanNarration = (text) =>
   String(text || "")
     .replace(/\r\n/g, "\n")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/[*_`]+/g, "")
+    .replace(/^\s*[-*•]\s+/gm, "")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+const caseBudgetHintZh = (count) => {
+  if (count >= 9) return "本期案例较多，每条建议控制在 60–95 字，重点突出、节奏紧凑";
+  if (count >= 6) return "每条建议控制在 80–120 字，讲透核心亮点就停";
+  return "每条建议控制在 100–150 字，把最有启发的方法或反差讲透";
+};
+
+const caseBudgetHintEn = (count) => {
+  if (count >= 9) return "This issue has many cases; keep each narration crisp around 40–65 words";
+  if (count >= 6) return "Aim for 50–75 words per case so the pacing stays tight";
+  return "Aim for 60–90 words per case to explain the core insight clearly";
+};
 
 /** Fixed CTA appended after the thematic closing (zh). */
 const FIXED_CLOSING_NARRATION = "觉得这期有启发，点个赞。每周分享独立开发与产品变现案例，关注我，下期见！";
@@ -211,7 +227,9 @@ const buildUserPromptZh = (props) => {
 - 不要套固定提纲，不要出现「它是什么」「怎么做」「结果如何」「关键数字」「为什么成立」这类栏目名。
 - 原文里的步骤、数字、结论，只有在它们就是这条案例的核心时才写进去，用自己的话说，不要为了凑结构另加标签。
 - 不要编造原文没有的事实、数据或产品名。不要 URL、emoji、列表符号。英文产品名保持完整。
-- 写完核心就停，不要凑字，也不要把核心讲丢。每个案例 narration 不超过 200 个字。不要写关注或下周见，系统会追加：${FIXED_CLOSING_NARRATION}
+- 面向语音合成（TTS）优化读法：英文产品名保持原名，但把难读的缩写和符号改写为自然口语（例如把「$5k」写成「5000美元」，「2.5M」写成「250万」，「3～5万」写成「3到5万」）。
+- 案例之间自然变换开头句式（不要每条都用「这个产品」「作者」开头），听起来像主播连贯串讲。
+- 写完核心就停，不要凑字，也不要把核心讲丢。${caseBudgetHintZh(props.cases.length)}，每个案例 narration 不超过 200 个字。不要写关注或下周见，系统会追加：${FIXED_CLOSING_NARRATION}
 - ${
   closingInput.missing
     ? "本期没有一句话总结。closing 从本期案例提炼一个具体、值得记住的收获，用案例事实支撑；原文有依据时，可自然落到观众可以思考的问题或小行动。不要强行为所有案例找共同规律。"
@@ -267,14 +285,20 @@ const buildUserPromptEn = (props) => {
 How to write:
 - Follow the case itself. Do not use a fixed outline such as what / how / result / numbers / why.
 - Use complete sentences with normal punctuation. Do not turn the script into a stack of short fragments.
+- Vary how each case opens so the narration flows like a real host, not a repetitive bullet list.
 - Keep a step, number, or conclusion only when it is part of that case's core point. Do not add labels.
-- Do not invent facts, names, or figures. No URLs, emoji, or bullets. Keep product names intact.
-- Stop when the core point is said. Each case narration ≤ 120 words. Intro ≤ 50 words. Do not write follow/subscribe; the system appends: ${FIXED_CLOSING_NARRATION_EN}
+- Do not invent facts, names, or figures. No URLs, emoji, or bullets. Keep product names intact and write numbers in natural spoken form (e.g. "$5k" as "5,000 dollars" or "$5,000").
+- Stop when the core point is said. ${caseBudgetHintEn(props.cases.length)}, and each case narration ≤ 120 words.
+- intro: write a grounded 1–2 sentence hook (≤ 50 words) drawn from the sharpest concrete fact, contrast, or revenue milestone in this issue's cases to pull viewers in. No clickbait, no channel intro, no follow prompt, and do not spoil every case.
+- Do not write follow/subscribe; the system appends: ${FIXED_CLOSING_NARRATION_EN}
 - ${
   closingInput.missing
-    ? "This issue has no takeaway. closing must be one sentence drawn from the cases, something especially worth remembering, ≤ 40 words. Do not use a generic growth slogan."
-    : "closing rewrites the provided takeaway into speech, ≤ 40 words. Do not change the point."
+    ? "This issue has no takeaway. closing must be 1–2 sentences drawn from the cases, capturing one concrete takeaway (and an optional grounded reflection or small action), ≤ 40 words. Do not use a generic growth slogan."
+    : "closing rewrites the provided takeaway into natural speech (1–2 sentences, ≤ 40 words). Keep the core meaning."
 }
+
+Example (tone only — content must come from the input):
+X just rolled out an original-content payout program. Only paid-user impressions on the home feed count, paid out every two weeks once you hit 30 dollars, and one creator already made 92 dollars in the first week.
 
 Output:
 1. One JSON object only. No Markdown, no commentary.
@@ -310,14 +334,29 @@ const callChatCompletions = async (
   { apiKey, baseUrl, model },
   props,
   locale = "zh",
+  retryFeedback = "",
 ) => {
   const isEn = normalizeLocale(locale) === "en";
   const system = isEn
     ? `You write spoken English narration. Output strict JSON. For each case, extract the valuable point from the source and say it in complete sentences. Do not use an outline like what/how/result/numbers/why. Do not invent. Each case ≤ 120 words, intro ≤ 50, closing ≤ 40.`
     : `你是中文口播编辑。输出严格 JSON。从每个案例原文里提炼最有价值的内容，用完整句子连贯讲出来。不要套「是什么、怎么做、结果、数字、为什么成立」这类提纲，也不要拆成没有标点的短句。不要编造。每个案例不超过 200 字。intro 根据本期案例里有依据的具体事实、反差或痛点写 1–2 句吸引人继续观看的开头，不超过 80 字，不夸大、不写频道介绍或关注提示。closing 用 1–2 句收束本期具体收获，不超过 80 字；有一句话总结时保留其核心意思，没有则从案例事实提炼。可落到有原文依据的思考或小行动，不编建议、不写空泛鸡汤，不写关注或下周见。`;
 
+  const messages = [
+    { role: "system", content: system },
+    { role: "user", content: buildUserPrompt(props, locale) },
+  ];
+  if (retryFeedback) {
+    messages.push({
+      role: "user",
+      content: isEn
+        ? `Previous output failed validation: ${retryFeedback}. Please fix this issue and return only the corrected JSON object.`
+        : `上次输出未通过校验：${retryFeedback}。请修正该问题，只输出修正后的 JSON 对象。`,
+    });
+  }
+
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
+    signal: AbortSignal.timeout(45000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${apiKey}`,
@@ -325,10 +364,7 @@ const callChatCompletions = async (
     body: JSON.stringify({
       model,
       temperature: 0.45,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: buildUserPrompt(props, locale) },
-      ],
+      messages,
     }),
   });
 
@@ -392,14 +428,21 @@ export const generateNarrationScript = async (props, options = {}) => {
   }
 
   let lastError;
+  let retryFeedback = "";
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const content = await callChatCompletions(config, enriched, locale);
+      const content = await callChatCompletions(
+        config,
+        enriched,
+        locale,
+        retryFeedback,
+      );
       const payload = extractJsonObject(content);
       return normalizeScriptPayload(payload, enriched, locale);
     } catch (error) {
       lastError = error;
+      retryFeedback = error instanceof Error ? error.message : String(error);
     }
   }
 
